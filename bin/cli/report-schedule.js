@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
 const { ENTRY_FILE, configPath } = require('./config');
+const { loadEvents, loadEventsForLocalDate, mergeEvents } = require('./events');
 const { writeInternalLog } = require('./log');
 const { workerLogFile } = require('./paths');
 const { rawReferences } = require('./report-contract');
@@ -16,7 +17,7 @@ const { validateReport } = require('./report-validation');
 
 function hasValidReport(cfg, date) {
   try {
-    const rawTarget = path.join(cfg.repoPath, 'raw', 'ai-sessions', date + '.jsonl');
+    const rawTarget = rawEventsFile(cfg, date);
     const raw = fs.existsSync(rawTarget) ? fs.readFileSync(rawTarget, 'utf8') : '';
     validateReport(
       fs.readFileSync(path.join(cfg.repoPath, 'reports', date + '.md'), 'utf8'),
@@ -41,9 +42,23 @@ function contiguousReportThrough(cfg, date) {
   return through > floor ? through : '';
 }
 
+function rawEventsFile(cfg, date) {
+  return path.join(cfg.repoPath, 'raw', 'ai-sessions', date + '.jsonl');
+}
+
+// True when merging this device's spooled events would change the stored raw for the date.
+function hasUnpublishedLocalEvents(cfg, date) {
+  const local = loadEventsForLocalDate(cfg, date);
+  if (!local.length) return false;
+  const stored = loadEvents(rawEventsFile(cfg, date));
+  return JSON.stringify(mergeEvents(stored, local)) !== JSON.stringify(mergeEvents(stored));
+}
+
 function shouldScheduleReportDate(cfg, date, state) {
-  if (!hasValidReport(cfg, date)) return true;
-  return !state.localConfirmedThrough || date > state.localConfirmedThrough;
+  if (hasValidReport(cfg, date)) return !state.localConfirmedThrough || date > state.localConfirmedThrough;
+  // A report that only fails newer validation rules is not rewritten without new evidence.
+  if (!fs.existsSync(path.join(cfg.repoPath, 'reports', date + '.md'))) return true;
+  return hasUnpublishedLocalEvents(cfg, date);
 }
 
 function tryScheduleReportJobs(cfg, now = new Date(), opts = {}) {

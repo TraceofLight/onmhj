@@ -260,6 +260,73 @@ test('does not requeue a confirmed legacy report with collected references', () 
   assert.equal(onmhj.readReportJob(onmhj.config(), '2026-07-09'), null);
 });
 
+function writeInvalidReportDate(cfg, rawEvents) {
+  const rawFile = path.join(cfg.repoPath, 'raw', 'ai-sessions', '2026-07-09.jsonl');
+  fs.mkdirSync(path.dirname(rawFile), { recursive: true });
+  fs.writeFileSync(rawFile, rawEvents.map(event => JSON.stringify(event)).join('\n') + '\n');
+  const reportFile = path.join(cfg.repoPath, 'reports', '2026-07-09.md');
+  fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+  fs.writeFileSync(reportFile, '# 2026-07-08 뭐 했지\n\n## 오늘의 요약\n- 제목 날짜가 틀린 옛 보고서\n');
+}
+
+function scheduleInvalidReportDate(cfg) {
+  onmhj.setConfigPath(cfg.configPath);
+  const runtime = onmhj.config();
+  const queued = onmhj.tryScheduleReportJobs(runtime, new Date('2026-07-10T01:00:00.000Z'), { spawn: false });
+  return { queued, job: onmhj.readReportJob(runtime, '2026-07-09') };
+}
+
+const storedTurn = {
+  event: 'AISessionTurn',
+  sourceId: 'codex:s1:t1',
+  sessionId: 's1',
+  tsUtc: '2026-07-09T01:00:00.000Z',
+  localDate: '2026-07-09',
+  deviceId: 'other-device',
+  prompt: '이전 작업',
+  assistantResponse: '완료했다.',
+};
+
+test('does not rewrite an invalid existing report without new evidence', () => {
+  const cfg = createConfig();
+  writeInvalidReportDate(cfg, [storedTurn]);
+
+  const { queued, job } = scheduleInvalidReportDate(cfg);
+
+  assert.equal(queued, false);
+  assert.equal(job, null);
+});
+
+test('does not rewrite an invalid report whose local events are already published', () => {
+  const cfg = createConfig();
+  const published = { ...storedTurn, deviceId: cfg.deviceId };
+  writeInvalidReportDate(cfg, [published]);
+  appendEvent(cfg.stateDir, '2026-07-09', published);
+
+  const { queued, job } = scheduleInvalidReportDate(cfg);
+
+  assert.equal(queued, false);
+  assert.equal(job, null);
+});
+
+test('rewrites an invalid existing report when this device adds new evidence', () => {
+  const cfg = createConfig();
+  writeInvalidReportDate(cfg, [storedTurn]);
+  appendEvent(cfg.stateDir, '2026-07-09', {
+    ...storedTurn,
+    sourceId: 'codex:s2:t1',
+    sessionId: 's2',
+    tsUtc: '2026-07-09T02:00:00.000Z',
+    deviceId: cfg.deviceId,
+    prompt: '새 작업',
+  });
+
+  const { queued, job } = scheduleInvalidReportDate(cfg);
+
+  assert.equal(queued, true);
+  assert.equal(job.status, 'pending');
+});
+
 test('catchup ingests hookless DSH sessions and schedules their unreported dates', async () => {
   const cfg = createConfig();
   const sessionFile = path.join(path.dirname(cfg.configPath), 'dsh', 'sessions', 'ws', 'a', 'session.v4.jsonl.zstd');
