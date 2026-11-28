@@ -4,6 +4,7 @@
 
 - Dropped placeholder hosts from collected references: empty labels such as `http://.../`, single-label service names, RFC 2606 example domains (`example.com`, `*.example.com`, `.example`), and `your-domain`-style labels. IP addresses and public domains are unchanged.
 - Stopped scheduling a rewrite for an existing report that only fails newer validation rules; such a date is queued again only when its report is missing or this device has spooled events that change the stored raw.
+
 ## 0.1.20 - 2026-11-28
 
 - Recovered human prompts stored only in Codex `item_completed.UserMessage` records, including image-only requests, while keeping canonical user messages authoritative.
