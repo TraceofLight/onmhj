@@ -40,7 +40,7 @@ test('Codex completed user items recover text and image-only requests', () => {
   const finish = { type: 'event_msg', payload: { type: 'task_complete', last_agent_message: 'answer' } };
   for (const [content, prompt] of [
     [[{ type: 'text', text: 'inspect these images' }, { type: 'local_image', path: 'private.png' }], 'inspect these images'],
-    [[{ type: 'image', image_url: 'https://example.com/image.png' }], '[image]'],
+    [[{ type: 'image', image_url: 'https://docs.onmhj.dev/image.png' }], '[image]'],
     [[{ type: 'local_image', path: 'private.png' }], '[image]'],
   ]) {
     const { events } = parse([start, codexUserItem(content), finish], parseCodexRecord);

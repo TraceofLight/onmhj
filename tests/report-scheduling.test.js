@@ -221,7 +221,7 @@ test('does not requeue a confirmed legacy report with collected references', () 
   fs.mkdirSync(rawDir, { recursive: true });
   fs.writeFileSync(path.join(rawDir, '2026-07-09.jsonl'), JSON.stringify({
     event: 'AISessionTurn',
-    references: [{ title: '외부 자료', url: 'https://example.com/article' }],
+    references: [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }],
   }) + '\n');
   const reportDir = path.join(cfg.repoPath, 'reports');
   fs.mkdirSync(reportDir, { recursive: true });
@@ -246,7 +246,7 @@ test('does not requeue a confirmed legacy report with collected references', () 
 - 없음
 
 ## 참고 자료
-- [외부 자료](https://example.com/article)
+- [외부 자료](https://docs.onmhj.dev/article)
 `);
 
   onmhj.setConfigPath(cfg.configPath);

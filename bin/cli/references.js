@@ -33,6 +33,19 @@ function isPrivateReferenceHost(hostname) {
   return Boolean(version && PRIVATE_REFERENCE_HOSTS.check(host, `ipv${version}`));
 }
 
+const PLACEHOLDER_HOST_LABEL = /^your[-_]?(?:domain|server|host|site|app|company)$/;
+
+// Hosts that cannot be a public reference: placeholders such as `http://.../`,
+// single-label service names, RFC 2606 example names, and `your-domain` labels.
+function isPlaceholderReferenceHost(hostname) {
+  const host = String(hostname).toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (net.isIP(host)) return false;
+  const labels = host.split('.');
+  if (labels.length < 2 || labels.some(label => !label)) return true;
+  if (labels.at(-1) === 'example' || /(?:^|\.)example\.(?:com|net|org)$/.test(host)) return true;
+  return labels.some(label => PLACEHOLDER_HOST_LABEL.test(label));
+}
+
 function normalizeReferenceUrl(value) {
   const candidate = String(value || '').trim();
   if (!candidate || candidate.length > 2048) return '';
@@ -42,7 +55,8 @@ function normalizeReferenceUrl(value) {
   } catch {
     return '';
   }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || isPrivateReferenceHost(url.hostname)) {
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || isPrivateReferenceHost(url.hostname) ||
+    isPlaceholderReferenceHost(url.hostname)) {
     return '';
   }
   const sensitive = /^(?:access_?token|api_?key|auth(?:orization)?|key|passw(?:or)?d|secret|sig(?:nature)?|token|x-amz-(?:credential|security-token|signature))$/i;

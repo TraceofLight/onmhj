@@ -52,7 +52,7 @@ const draft = [
   task(1, '서버 로그 정리'),
   '',
   '#### 참고 자료',
-  '- [문서](https://example.com/doc)',
+  '- [문서](https://docs.onmhj.dev/doc)',
   '',
   '---',
   '',
@@ -96,7 +96,7 @@ test('matches evidence through intermediate summary tasks and includes later tur
 });
 
 test('validates revised task structure and strips echoed links', () => {
-  const revised = `${task(1, '로그 정리')}\n- [문서](https://example.com/doc) 기준으로 정리했다.\n\n#### 참고 자료\n- https://example.com/doc`;
+  const revised = `${task(1, '로그 정리')}\n- [문서](https://docs.onmhj.dev/doc) 기준으로 정리했다.\n\n#### 참고 자료\n- https://docs.onmhj.dev/doc`;
   const value = validateRevisedTask(revised, contract, 1);
   assert.doesNotMatch(value, /https?:|참고 자료/);
   assert.match(value, /- 문서 기준으로 정리했다\./);
@@ -130,7 +130,7 @@ test('revises every task, keeps references, and falls back to the draft on repea
 
   assert.deepEqual(result.tasks.map(item => item.revised), [true, false]);
   assert.match(result.report, /## 오늘의 요약\n\n- 로그를 정리했다\.\n- 위키를 점검했다\.\n\n## 작업별 기록/);
-  assert.match(result.report, /정리를 마쳤다\.\n\n#### 참고 자료\n- \[문서\]\(https:\/\/example\.com\/doc\)/);
+  assert.match(result.report, /정리를 마쳤다\.\n\n#### 참고 자료\n- \[문서\]\(https:\/\/docs\.onmhj\.dev\/doc\)/);
   assert.match(result.report, /### T2\. 위키 점검/);
   assert.equal(prompts.filter(prompt => prompt.startsWith('너는') && prompt.includes('### T2.')).length, 3);
 });

@@ -21,7 +21,7 @@ const contract = {
 };
 
 const records = [
-  { sourceId: 's1:a', sessionId: 's1', tsUtc: '2026-11-14T01:00:00Z', prompt: '로그 보존 기간을 정해줘', assistantResponse: '90일로 설정했고 커밋 abc1234를 push했다.', references: [{ title: '문서', url: 'https://example.com/doc' }] },
+  { sourceId: 's1:a', sessionId: 's1', tsUtc: '2026-11-14T01:00:00Z', prompt: '로그 보존 기간을 정해줘', assistantResponse: '90일로 설정했고 커밋 abc1234를 push했다.', references: [{ title: '문서', url: 'https://docs.onmhj.dev/doc' }] },
   { sourceId: 's1:b', sessionId: 's1', tsUtc: '2026-11-14T02:00:00Z', prompt: '아까 30일이라고 한 거 90일 맞지?', assistantResponse: '네, 90일이 맞습니다. 재시작 후 적용될 것입니다.' },
   { sourceId: 's2:a', sessionId: 's2', tsUtc: '2026-11-14T03:00:00Z', prompt: '양자역학 설명해줘', assistantResponse: '파동함수와 불확정성 원리를 설명했다.' },
 ];
@@ -97,10 +97,10 @@ test('flags confirmation verbs on expectations, superseded values, and unsupport
 
 test('finalizes a task without markers and fills empty required sections', () => {
   const written = parseTaskMarkdown(taskOutput.replace('- 확인된 내용 없음\n', '').replace('정하려 했다.', '정하려 했다 {{ev:f1}} 는 요청이었다.'), contract, 1, ['f1', 'f2', 'f3']);
-  const body = finalizeTask(written, contract, ['- [문서](https://example.com/doc)']);
+  const body = finalizeTask(written, contract, ['- [문서](https://docs.onmhj.dev/doc)']);
   assert.doesNotMatch(body, /\{\{ev:/);
   assert.match(body, /^### T1\. 로그 보존 설정\n\n#### 배경과 목적\n\n- 로그 보존 기간을 정하려 했다 는 요청이었다\.\n\n#### 수행 과정\n\n- 확인된 내용 없음\n\n#### 결정/);
-  assert.match(body, /#### 참고 자료\n\n- \[문서\]\(https:\/\/example\.com\/doc\)$/);
+  assert.match(body, /#### 참고 자료\n\n- \[문서\]\(https:\/\/docs\.onmhj\.dev\/doc\)$/);
 });
 
 // Scripted model for the whole pipeline; every prompt type is handled explicitly and anything else is recorded as unexpected.
@@ -174,7 +174,7 @@ test('generates a cited, verified report end to end with a scripted model', asyn
   const { report, stats, efforts } = await runScripted({ summarySentence: true });
 
   assert.match(report, /^# 2026-11-14 뭐 했지\n\n## 오늘의 요약\n\n- 로그 보존 설정: 보존 기간을 90일로 정하고 `abc1234`를 push했다\.\n- 양자역학 설명: 파동함수를 설명했다\.\n\n## 작업별 기록\n\n### T1\. 로그 보존 설정/);
-  assert.match(report, /#### 후속 작업\n\n- 재시작 후 적용될 예정이다\.\n\n#### 참고 자료\n\n- \[문서\]\(https:\/\/example\.com\/doc\)/);
+  assert.match(report, /#### 후속 작업\n\n- 재시작 후 적용될 예정이다\.\n\n#### 참고 자료\n\n- \[문서\]\(https:\/\/docs\.onmhj\.dev\/doc\)/);
   assert.doesNotMatch(report, /\{\{ev:/);
   assert.match(report, /### T2\. 양자역학 설명/);
   assert.deepEqual(
@@ -323,8 +323,8 @@ test('asks the model only about off-target facts and applies valid moves', async
 });
 
 test('drops only the URL scheme in written task lines instead of rejecting the task', () => {
-  const parsed = parseTaskMarkdown(taskOutput.replace('- 보존 기간을 90일로 정했다.', '- 보존 기간을 https://example.com/doc 기준 90일로 정했다.'), contract, 1, ['f1', 'f2', 'f3']);
-  assert.ok(parsed.lines.some(line => line === '- 보존 기간을 example.com/doc 기준 90일로 정했다. {{ev:f2}}'));
+  const parsed = parseTaskMarkdown(taskOutput.replace('- 보존 기간을 90일로 정했다.', '- 보존 기간을 https://docs.onmhj.dev/doc 기준 90일로 정했다.'), contract, 1, ['f1', 'f2', 'f3']);
+  assert.ok(parsed.lines.some(line => line === '- 보존 기간을 docs.onmhj.dev/doc 기준 90일로 정했다. {{ev:f2}}'));
 });
 
 test('keeps inline code intact when stripping URL schemes and drops only facts superseded by later ones', async () => {

@@ -76,7 +76,7 @@ function validReportFor(reportDate) {
 `;
 }
 
-function reportWithReferences(reference = 'https://example.com/article') {
+function reportWithReferences(reference = 'https://docs.onmhj.dev/article') {
   return validReport().trimEnd() + `\n\n#### 참고 자료\n\n- [외부 자료](${reference})\n`;
 }
 
@@ -166,12 +166,12 @@ test('report prompt requires collected references without inventing new URLs', (
     sourceId: 'codex:session:turn',
     cwd: '/workspace/onmhj',
     prompt: 'plugin validator의 hooks 오류를 조사해줘',
-    references: [{ title: '외부 자료', url: 'https://example.com/article' }],
+    references: [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }],
   }) + '\n';
   const prompt = onmhj.buildReportPrompt(date, raw);
 
   assert.match(prompt, /#### 참고 자료/);
-  assert.match(prompt, /https:\/\/example\.com\/article/);
+  assert.match(prompt, /https:\/\/docs\.onmhj\.dev\/article/);
   assert.match(prompt, /plugin validator의 hooks 오류/);
   assert.match(prompt, /reference provenance/);
   assert.match(prompt, /새 URL을 직접 작성하지 말고 참고 ID만/);
@@ -190,26 +190,26 @@ test('report prompts explicitly forbid URLs when references are empty', () => {
 test('retries invalid references once with validation feedback and private diagnostics', async () => {
   const cfg = createRuntime();
   const prompts = [];
-  const raw = JSON.stringify({ references: [{ title: '외부 자료', url: 'https://example.com/article' }] });
+  const raw = JSON.stringify({ references: [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }] });
   const report = await onmhj.generateReport(cfg, date, raw, {
     codexCommand: 'codex-native',
     runAgent: (_command, _args, prompt) => {
       prompts.push(prompt);
-      return { status: 0, stdout: prompts.length === 1 ? reportWithReferences('https://example.com/unconfirmed')
+      return { status: 0, stdout: prompts.length === 1 ? reportWithReferences('https://docs.onmhj.dev/unconfirmed')
         : validReport().trimEnd() + '\n\n#### 참고 자료\n\n- {{ref:R1}}\n' };
     },
   });
   assert.equal(report, reportWithReferences());
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /Previous output failed validation: report must use reference IDs for new links/);
-  assert.match(prompts[1], /"id":"R1","title":"외부 자료","url":"https:\/\/example.com\/article"/);
+  assert.match(prompts[1], /"id":"R1","title":"외부 자료","url":"https:\/\/docs.onmhj.dev\/article"/);
   const logs = fs.readdirSync(path.join(cfg.stateDir, 'internal')).flatMap(file =>
     fs.readFileSync(path.join(cfg.stateDir, 'internal', file), 'utf8').trim().split('\n').map(JSON.parse));
   assert.equal(logs[0].action, 'report_validation_failed');
   assert.equal(logs[0].unsupportedReferenceCount, 1);
   assert.match(logs[0].unsupportedReferenceHashes[0], /^[a-f0-9]{64}$/);
   assert.equal(logs[1].action, 'report_validation_passed');
-  assert.doesNotMatch(JSON.stringify(logs), /example.com|unconfirmed|완료 작업/);
+  assert.doesNotMatch(JSON.stringify(logs), /docs.onmhj.dev|unconfirmed|완료 작업/);
 });
 
 test('persistent invalid references stop after two attempts without publishing artifacts', async () => {
@@ -220,7 +220,7 @@ test('persistent invalid references stop after two attempts without publishing a
       codexCommand: 'codex-native',
       runAgent: () => {
         calls += 1;
-        return { status: 0, stdout: validReport().replace('검증 완료', 'https://example.com/unconfirmed') };
+        return { status: 0, stdout: validReport().replace('검증 완료', 'https://docs.onmhj.dev/unconfirmed') };
       },
     }),
   }), /must use reference IDs/);
@@ -230,7 +230,7 @@ test('persistent invalid references stop after two attempts without publishing a
 });
 
 test('validates the optional reference section against collected evidence', () => {
-  const references = [{ title: '외부 자료', url: 'https://example.com/article' }];
+  const references = [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }];
 
   assert.equal(
     onmhj.validateReport(reportWithReferences(), date, 'ko', '', references, { requireTaskFormat: true }),
@@ -242,7 +242,7 @@ test('validates the optional reference section against collected evidence', () =
   );
   assert.throws(
     () => onmhj.validateReport(
-      reportWithReferences('https://example.com/invented'),
+      reportWithReferences('https://docs.onmhj.dev/invented'),
       date,
       'ko',
       '',
@@ -284,7 +284,7 @@ test('reference IDs render the original Epic paths without locale rewriting', as
 });
 
 test('unknown, malformed, and misplaced reference IDs remain validation errors', async () => {
-  const raw = JSON.stringify({ references: [{ url: 'https://example.com/article' }] });
+  const raw = JSON.stringify({ references: [{ url: 'https://docs.onmhj.dev/article' }] });
   for (const [output, error] of [
     [validReport() + '\n#### 참고 자료\n- {{ref:R999}}\n', /unknown reference ID/],
     [validReport() + '\n#### 참고 자료\n- {{ref:R1\n', /malformed reference ID/],
@@ -298,7 +298,7 @@ test('unknown, malformed, and misplaced reference IDs remain validation errors',
 
 test('reference rendering preserves existing report URL lines verbatim', async () => {
   const previousReport = reportWithReferences();
-  const raw = JSON.stringify({ references: [{ title: '외부 자료', url: 'https://example.com/article' }] });
+  const raw = JSON.stringify({ references: [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }] });
   const report = await onmhj.generateReport({ reportAuth: 'agent' }, date, raw, {
     previousReport,
     runAgent: () => ({ status: 0, stdout: previousReport }),
@@ -308,8 +308,8 @@ test('reference rendering preserves existing report URL lines verbatim', async (
 
 test('completes missing references in the final task reference section', () => {
   const references = [
-    { title: '첫 자료', url: 'https://example.com/first' },
-    { title: '둘째 자료', url: 'https://example.com/second' },
+    { title: '첫 자료', url: 'https://docs.onmhj.dev/first' },
+    { title: '둘째 자료', url: 'https://docs.onmhj.dev/second' },
   ];
 
   const repaired = onmhj.completeReportReferences(
@@ -318,8 +318,8 @@ test('completes missing references in the final task reference section', () => {
     'ko',
   );
 
-  assert.match(repaired, /https:\/\/example\.com\/first/);
-  assert.match(repaired, /https:\/\/example\.com\/second/);
+  assert.match(repaired, /https:\/\/docs\.onmhj\.dev\/first/);
+  assert.match(repaired, /https:\/\/docs\.onmhj\.dev\/second/);
   assert.equal(
     onmhj.validateReport(repaired, date, 'ko', '', references, { requireTaskFormat: true }),
     repaired.trimEnd() + '\n',
@@ -864,7 +864,7 @@ test('completes collected references before generated reports are validated', as
     event: 'AISessionTurn',
     sourceId: 'codex:session:reference-turn',
     prompt: '공식 문서를 참고해 구현해줘',
-    references: [{ title: '공식 문서', url: 'https://example.com/official-docs' }],
+    references: [{ title: '공식 문서', url: 'https://docs.onmhj.dev/official-docs' }],
   }) + '\n';
 
   const report = await onmhj.generateReport(
@@ -877,14 +877,14 @@ test('completes collected references before generated reports are validated', as
     },
   );
 
-  assert.match(report, /https:\/\/example\.com\/official-docs/);
+  assert.match(report, /https:\/\/docs\.onmhj\.dev\/official-docs/);
   assert.equal(
     onmhj.validateReport(
       report,
       date,
       'ko',
       '',
-      [{ title: '공식 문서', url: 'https://example.com/official-docs' }],
+      [{ title: '공식 문서', url: 'https://docs.onmhj.dev/official-docs' }],
       { requireTaskFormat: true },
     ),
     report,
@@ -1071,7 +1071,7 @@ test('full pipeline adds collected references to raw evidence and the report pro
     deviceId: 'test-device',
     cwd: cfg.repoPath,
     prompt: '관련 자료를 확인해줘',
-    assistantResponse: '확인한 자료는 [외부 자료](https://example.com/article)다.',
+    assistantResponse: '확인한 자료는 [외부 자료](https://docs.onmhj.dev/article)다.',
     status: 'complete',
   }) + '\n');
   let prompt = '';
@@ -1099,7 +1099,7 @@ test('completes a retried job from its valid stored report without regenerating 
   fs.mkdirSync(jobsDir, { recursive: true });
   fs.writeFileSync(rawTarget, JSON.stringify({
     event: 'AISessionTurn',
-    references: [{ title: '외부 자료', url: 'https://example.com/article' }],
+    references: [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }],
   }) + '\n');
   fs.writeFileSync(reportTarget, reportWithReferences());
   fs.writeFileSync(path.join(jobsDir, `${date}.json`), JSON.stringify({

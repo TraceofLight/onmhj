@@ -76,12 +76,12 @@ test('rejects map references that were not collected in the raw chunk', () => {
   const raw = JSON.stringify({
     event: 'AISessionTurn',
     sourceId: 'source-reference',
-    references: [{ url: 'https://example.com/allowed', title: '허용 자료' }],
+    references: [{ url: 'https://docs.onmhj.dev/allowed', title: '허용 자료' }],
   }) + '\n';
   const [chunk] = chunkRawEvents(raw, { targetBytes: 4096 });
   const value = JSON.parse(summaryFor(chunk));
   value.tasks[0].references = [{
-    url: 'https://example.com/invented',
+    url: 'https://docs.onmhj.dev/invented',
     title: '추가 자료',
     evidenceIds: ['source-reference'],
   }];
@@ -363,7 +363,7 @@ test('keeps the halving bound when a summary sits exactly at half the target', a
 
 test('budgets room for every kept reference when references dominate a group', async () => {
   const chunks = chunkRawEvents(rawEvents(8), { targetBytes: 1800 });
-  const urls = Array.from({ length: 60 }, (_, index) => `https://example.com/reference/${index}`);
+  const urls = Array.from({ length: 60 }, (_, index) => `https://docs.onmhj.dev/reference/${index}`);
   const summaries = chunks.map((chunk, index) => {
     const value = JSON.parse(summaryFor(chunk));
     value.tasks[0].background = ['가'.repeat(400)];
@@ -394,7 +394,7 @@ test('budgets room for every kept reference when references dominate a group', a
 
 test('does not fail fast because of optional references when evidence IDs alone fit', async () => {
   const chunks = chunkRawEvents(rawEvents(8), { targetBytes: 1800 });
-  const urls = Array.from({ length: 200 }, (_, index) => `https://example.com/reference/${index}`);
+  const urls = Array.from({ length: 200 }, (_, index) => `https://docs.onmhj.dev/reference/${index}`);
   const summaries = chunks.map((chunk, index) => {
     const value = JSON.parse(summaryFor(chunk));
     value.tasks[0].references = (index === 0 ? urls : []).map(url => ({ url, evidenceIds: chunk.evidenceIds.slice(0, 1) }));
@@ -421,7 +421,7 @@ test('fails within the linear round cap when a reference-heavy group cannot shri
     tasks: [{ title: 't', background: [background], process: [], decisions: [], results: [], followUps: [],
       evidenceIds: [id], references: urls.map(url => ({ url, evidenceIds: [id] })) }],
   });
-  const urls = Array.from({ length: 100 }, (_, index) => `https://example.com/r/${index}`);
+  const urls = Array.from({ length: 100 }, (_, index) => `https://docs.onmhj.dev/r/${index}`);
   const summaries = [summary('a', 'x'.repeat(30000), []), summary(longId, 'y'.repeat(9000), urls)];
   let calls = 0;
   // Keeps every reference and shrinks only to the budget, so the reference-heavy group stays above half the target.

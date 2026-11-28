@@ -20,7 +20,7 @@ test('is idempotent and keeps existing escapes', () => {
 test('leaves inline code, fenced code, and URLs untouched', () => {
   const input = [
     '`~/path` 와 5~6',
-    '[논문](https://example.com/~htk/a.pdf) 1~2',
+    '[논문](https://docs.onmhj.dev/~htk/a.pdf) 1~2',
     '```',
     'cd ~/dir ~',
     '```',
@@ -31,7 +31,7 @@ test('leaves inline code, fenced code, and URLs untouched', () => {
   ].join('\n');
   const expected = [
     '`~/path` 와 5\\~6',
-    '[논문](https://example.com/~htk/a.pdf) 1\\~2',
+    '[논문](https://docs.onmhj.dev/~htk/a.pdf) 1\\~2',
     '```',
     'cd ~/dir ~',
     '```',

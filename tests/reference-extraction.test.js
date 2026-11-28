@@ -3,10 +3,10 @@ const test = require('node:test');
 const { completeReportReferences, extractExternalReferences, validateReport } = require('../bin/onmhj.js');
 
 const urls = [
-  "https://example.com/a'b",
-  'https://example.com/a(b)c',
-  'https://example.com/a(b(c))',
-  'https://example.com/10.1000/xyz',
+  "https://docs.onmhj.dev/a'b",
+  'https://docs.onmhj.dev/a(b)c',
+  'https://docs.onmhj.dev/a(b(c))',
+  'https://docs.onmhj.dev/10.1000/xyz',
   'https://doi.org/10.1000/xyz',
 ];
 
@@ -16,18 +16,18 @@ test('extracts Markdown, autolink and bare URLs once without truncating valid pa
       assert.deepEqual(extractExternalReferences(text).map(reference => reference.url), [url], text);
     }
   }
-  assert.deepEqual(extractExternalReferences('[자료](https://example.com/a(b)c)뒤의 설명'), [
-    { title: '자료', url: 'https://example.com/a(b)c' },
+  assert.deepEqual(extractExternalReferences('[자료](https://docs.onmhj.dev/a(b)c)뒤의 설명'), [
+    { title: '자료', url: 'https://docs.onmhj.dev/a(b)c' },
   ]);
 });
 
 test('preserves explicit URL punctuation and supports a separate bare DOI', () => {
-  assert.deepEqual(extractExternalReferences('[자료](https://example.com/why!) <https://example.com/end.>'), [
-    { title: '자료', url: 'https://example.com/why!' },
-    { title: '', url: 'https://example.com/end.' },
+  assert.deepEqual(extractExternalReferences('[자료](https://docs.onmhj.dev/why!) <https://docs.onmhj.dev/end.>'), [
+    { title: '자료', url: 'https://docs.onmhj.dev/why!' },
+    { title: '', url: 'https://docs.onmhj.dev/end.' },
   ]);
-  assert.deepEqual(extractExternalReferences('https://example.com/10.1000/xyz DOI: 10.2000/a(b).'), [
-    { title: '', url: 'https://example.com/10.1000/xyz' },
+  assert.deepEqual(extractExternalReferences('https://docs.onmhj.dev/10.1000/xyz DOI: 10.2000/a(b).'), [
+    { title: '', url: 'https://docs.onmhj.dev/10.1000/xyz' },
     { title: '', url: 'https://doi.org/10.2000/a(b)' },
   ]);
 });
@@ -37,10 +37,36 @@ test('continues filtering private and secret URLs without extracting their DOI p
     '[내부](http://localhost/10.1000/xyz)',
     'http://192.168.0.2/10.1000/xyz',
     '<https://notes.internal/10.1000/xyz>',
-    'https://user:password@example.com/10.1000/xyz',
-    '[비밀](https://example.com/10.1000/xyz?token=secret)',
+    'https://user:password@docs.onmhj.dev/10.1000/xyz',
+    '[비밀](https://docs.onmhj.dev/10.1000/xyz?token=secret)',
   ].join('\n');
   assert.deepEqual(extractExternalReferences(text), []);
+});
+
+test('drops placeholder hosts but keeps public hosts and IP addresses', () => {
+  const placeholders = [
+    'http://.../',
+    'https://example.com/setup',
+    'https://gitlab.example.com/',
+    'https://docs.example.org/a',
+    'https://llm.example/v1',
+    'https://gitlab.your-domain.com/',
+    'https://jenkins.yourdomain.com/',
+    'http://traceoflight-api:8000/health',
+    'http://xn--hq1bm8jm9l/',
+  ];
+  for (const url of placeholders) {
+    assert.deepEqual(extractExternalReferences(`참고 ${url} 끝`), [], url);
+  }
+  const kept = [
+    'https://docs.gitlab.com/omnibus/settings/ssl/',
+    'https://notexample.com/a',
+    'https://example.com.evil.dev/a',
+    'http://8.8.8.8/a',
+  ];
+  for (const url of kept) {
+    assert.deepEqual(extractExternalReferences(`참고 ${url} 끝`).map(reference => reference.url), [url], url);
+  }
 });
 
 test('completed references survive report validation and repeated completion unchanged', () => {
@@ -66,7 +92,7 @@ test('completed references survive report validation and repeated completion unc
 #### 결과
 - 검증 완료
 `;
-  const references = [...urls, 'https://example.com/end.', 'https://example.com/why!']
+  const references = [...urls, 'https://docs.onmhj.dev/end.', 'https://docs.onmhj.dev/why!']
     .map(url => ({ title: '', url }));
   const completed = completeReportReferences(report, references);
   assert.deepEqual(extractExternalReferences(completed).map(reference => reference.url), references.map(reference => reference.url));

@@ -117,8 +117,8 @@ test('rejects non-object records and invalid target sizes', () => {
 
 test('collects only string URLs from reference objects', () => {
   const [chunk] = chunkRawEvents(rawOf([event({
-    references: [null, 'invalid', { url: 42 }, { url: 'https://example.com/allowed' }],
+    references: [null, 'invalid', { url: 42 }, { url: 'https://docs.onmhj.dev/allowed' }],
   })]));
 
-  assert.deepEqual(chunk.referenceUrls, ['https://example.com/allowed']);
+  assert.deepEqual(chunk.referenceUrls, ['https://docs.onmhj.dev/allowed']);
 });

@@ -212,7 +212,7 @@ test('collects only public references from final assistant responses', () => {
       '중복 링크 https://platform.openai.com/docs/ 와 논문 DOI: 10.1000/xyz123을 참고했다.',
       '내부 자료 http://localhost:3000/run, http://192.168.0.2/wiki, https://notes.local/page는 제외한다.',
       'IPv6 내부 자료 [loopback](https://[::1]/wiki)도 제외한다.',
-      '서명 URL https://example.com/private?token=secret-value도 제외한다.',
+      '서명 URL https://docs.onmhj.dev/private?token=secret-value도 제외한다.',
     ].join('\n'),
   }]);
 
