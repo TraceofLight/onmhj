@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.22 - 2026-12-01
+
+- Ran the Windows `catchup` scheduled task through `conhost.exe --headless` so the hourly run no longer opens a console window. Run `onmhj schedule install` again after updating to re-register the task.
+
 ## 0.1.21 - 2026-11-29
 
 - Dropped placeholder hosts from collected references: empty labels such as `http://.../`, single-label service names, RFC 2606 example domains (`example.com`, `*.example.com`, `.example`), and `your-domain`-style labels. IP addresses and public domains are unchanged.
