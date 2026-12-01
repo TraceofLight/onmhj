@@ -275,6 +275,7 @@ test('reference IDs render the original Epic paths without locale rewriting', as
   ];
   const output = validReport().trimEnd() + '\n\n#### 참고 자료\n\n- {{ref:R2}}\n- {{ref:R1}}\n';
   const report = await onmhj.generateReport({ reportAuth: 'agent' }, date, JSON.stringify({ references }), {
+    codexCommand: 'codex-native',
     runAgent: () => ({ status: 0, stdout: output }),
   });
   assert.match(report, /\[평면 반사\]\(https:\/\/dev.epicgames.com\/documentation\/en-us\/unreal-engine\/planar-reflections-in-unreal-engine\)/);
@@ -291,6 +292,7 @@ test('unknown, malformed, and misplaced reference IDs remain validation errors',
     [validReport().replace('검증 완료', '{{ref:R1}}'), /reference must be inside/],
   ]) {
     await assert.rejects(() => onmhj.generateReport({ reportAuth: 'agent' }, date, raw, {
+      codexCommand: 'codex-native',
       runAgent: () => ({ status: 0, stdout: output }),
     }), error);
   }
@@ -301,6 +303,7 @@ test('reference rendering preserves existing report URL lines verbatim', async (
   const raw = JSON.stringify({ references: [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }] });
   const report = await onmhj.generateReport({ reportAuth: 'agent' }, date, raw, {
     previousReport,
+    codexCommand: 'codex-native',
     runAgent: () => ({ status: 0, stdout: previousReport }),
   });
   assert.equal(report, previousReport);
@@ -779,7 +782,7 @@ test('surfaces Codex report generation failures', async () => {
       { reportAuth: 'agent' },
       date,
       simpleRaw,
-      { runAgent: () => ({ status: 1, stdout: '', stderr: 'agent failed' }) },
+      { codexCommand: 'codex-native', runAgent: () => ({ status: 1, stdout: '', stderr: 'agent failed' }) },
     ),
     /agent failed/,
   );
@@ -791,7 +794,7 @@ test('redacts credential-like values from report agent failures', async () => {
       { reportAuth: 'agent' },
       date,
       simpleRaw,
-      { runAgent: () => ({ status: 1, stdout: '', stderr: 'token=super-secret-agent-value' }) },
+      { codexCommand: 'codex-native', runAgent: () => ({ status: 1, stdout: '', stderr: 'token=super-secret-agent-value' }) },
     ),
     error => {
       assert.match(error.message, /token=\[REDACTED\]/);
@@ -823,7 +826,7 @@ test('surfaces Codex process launch errors', async () => {
       { reportAuth: 'agent' },
       date,
       simpleRaw,
-      { runAgent: () => ({ status: null, error: new Error('spawn denied') }) },
+      { codexCommand: 'codex-native', runAgent: () => ({ status: null, error: new Error('spawn denied') }) },
     ),
     /spawn denied/,
   );
@@ -836,7 +839,7 @@ test('reports agent timeouts instead of generic process output', async () => {
       { reportAuth: 'agent' },
       date,
       simpleRaw,
-      { runAgent: () => ({ status: 143, stdout: 'Execution error', stderr: '', error: timeout }) },
+      { codexCommand: 'codex-native', runAgent: () => ({ status: 143, stdout: 'Execution error', stderr: '', error: timeout }) },
     ),
     /spawn claude ETIMEDOUT/,
   );

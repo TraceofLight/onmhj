@@ -71,27 +71,27 @@ function runAgent(command, args, input, options = {}) {
   });
 }
 
-function resolveCodexExecutable(env = process.env) {
-  if (env.ONMHJ_CODEX_EXECUTABLE) return env.ONMHJ_CODEX_EXECUTABLE;
-  if (process.platform !== 'win32') return 'codex';
+// Windows locations of the native Codex executable, in lookup order: the npm global package, the
+// Codex desktop app install, then every PATH entry.
+function windowsCodexCandidates(env) {
   const packageName = process.arch === 'arm64' ? 'codex-win32-arm64' : 'codex-win32-x64';
   const target = process.arch === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc';
-  const executable = path.join(
-    env.APPDATA || '',
-    'npm',
-    'node_modules',
-    '@openai',
-    'codex',
-    'node_modules',
-    '@openai',
-    packageName,
-    'vendor',
-    target,
-    'bin',
-    'codex.exe',
+  const npmPackage = path.join(
+    env.APPDATA || '', 'npm', 'node_modules', '@openai', 'codex', 'node_modules', '@openai',
+    packageName, 'vendor', target, 'bin', 'codex.exe',
   );
-  if (!fs.existsSync(executable)) {
-    throw new Error('native Codex executable not found; install Codex CLI with npm or set ONMHJ_CODEX_EXECUTABLE');
+  const appInstall = path.join(env.LOCALAPPDATA || '', 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe');
+  const onPath = (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean)
+    .map(directory => path.join(directory, 'codex.exe'));
+  return [npmPackage, appInstall, ...onPath];
+}
+
+function resolveCodexExecutable(env = process.env, exists = fs.existsSync, platform = process.platform) {
+  if (env.ONMHJ_CODEX_EXECUTABLE) return env.ONMHJ_CODEX_EXECUTABLE;
+  if (platform !== 'win32') return 'codex';
+  const executable = windowsCodexCandidates(env).find(candidate => exists(candidate));
+  if (!executable) {
+    throw new Error('native Codex executable not found; install Codex CLI, add it to PATH, or set ONMHJ_CODEX_EXECUTABLE');
   }
   return executable;
 }
@@ -266,4 +266,5 @@ module.exports = {
   callReportBackend,
   reportRuntime,
   requestApi,
+  resolveCodexExecutable,
 };
