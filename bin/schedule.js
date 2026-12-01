@@ -91,8 +91,9 @@ WantedBy=timers.target
 }
 
 // Task Scheduler runs with the user's own environment, so only the command is registered.
+// node.exe is a console program and would open a window every hour; conhost --headless runs it without one.
 function windowsPlan(ctx) {
-  const command = ctx.command.map(value => `"${value}"`).join(' ');
+  const command = ['conhost.exe --headless', ...ctx.command.map(value => `"${value}"`)].join(' ');
   return {
     files: [],
     install: [{ args: ['schtasks', '/Create', '/F', '/SC', 'HOURLY', '/TN', TASK_NAME, '/TR', command] }],

@@ -43,11 +43,11 @@ test('Linux plan registers a persistent hourly systemd user timer', () => {
   assert.deepEqual(plan.install.at(-1).args, ['systemctl', '--user', 'enable', '--now', 'onmhj-catchup.timer']);
 });
 
-test('Windows plan registers an hourly scheduled task', () => {
+test('Windows plan registers an hourly scheduled task that runs without a console window', () => {
   const plan = schedulePlan('win32', context('C:\\Users\\me'));
   assert.deepEqual(plan.files, []);
   assert.deepEqual(plan.install[0].args, ['schtasks', '/Create', '/F', '/SC', 'HOURLY', '/TN', 'onmhj-catchup',
-    '/TR', '"/opt/node dir/bin/node" "/src/onmhj/bin/onmhj.js" "catchup"']);
+    '/TR', 'conhost.exe --headless "/opt/node dir/bin/node" "/src/onmhj/bin/onmhj.js" "catchup"']);
   assert.deepEqual(plan.uninstall[0].args, ['schtasks', '/Delete', '/F', '/TN', 'onmhj-catchup']);
 });
 
