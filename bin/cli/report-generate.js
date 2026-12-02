@@ -9,6 +9,7 @@ const { errorDetails, writeInternalLog } = require('./log');
 const { extractExternalReferences, redactSecrets } = require('./references');
 const { callReportBackend } = require('./report-backend');
 const {
+  normalizePriorReport,
   rawReferences,
   referenceMarkdown,
   renderReportReferenceIds,
@@ -106,7 +107,7 @@ async function generateFactPipelineReport(cfg, date, raw, chunks, { language, re
 
 async function generateReport(cfg, date, raw, deps = {}) {
   const language = cfg.reportLanguage || 'ko';
-  const previousReport = deps.previousReport || '';
+  const previousReport = normalizePriorReport(deps.previousReport || '', rawReferences(raw));
   const references = rawReferences(raw);
   const targetBytes = deps.targetBytes ?? DEFAULT_TARGET_BYTES;
   const runBackend = reportBackend(cfg, deps);

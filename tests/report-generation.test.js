@@ -309,6 +309,46 @@ test('reference rendering preserves existing report URL lines verbatim', async (
   assert.equal(report, previousReport);
 });
 
+test('normalizePriorReport rewrites bare URL lines and drops URLs the policy rejects', () => {
+  const references = [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }];
+  const prior = validReport().trimEnd() + [
+    '',
+    '',
+    '#### 참고 자료',
+    '',
+    '- https://docs.onmhj.dev/article',
+    '- http://llama:8080/v1',
+    '- https://wiki.example.com/',
+    '- [이미 링크](https://docs.onmhj.dev/other)',
+    '- https://docs.onmhj.dev/not-in-catalog',
+    '',
+  ].join('\n');
+
+  const normalized = onmhj.normalizePriorReport(prior, references);
+
+  assert.match(normalized, /^- \[외부 자료\]\(https:\/\/docs\.onmhj\.dev\/article\)$/m);
+  assert.doesNotMatch(normalized, /llama:8080|wiki\.example\.com|not-in-catalog/);
+  assert.match(normalized, /^- \[이미 링크\]\(https:\/\/docs\.onmhj\.dev\/other\)$/m);
+  assert.equal(onmhj.normalizePriorReport(normalized, references), normalized);
+  assert.equal(onmhj.normalizePriorReport('', references), '');
+});
+
+test('regenerating a report with bare URL lines passes when the model selects reference IDs', async () => {
+  const references = [{ title: '외부 자료', url: 'https://docs.onmhj.dev/article' }];
+  const previousReport = validReport().trimEnd()
+    + '\n\n#### 참고 자료\n\n- https://docs.onmhj.dev/article\n- http://llama:8080/v1\n';
+  const output = validReport().trimEnd() + '\n\n#### 참고 자료\n\n- {{ref:R1}}\n';
+
+  const report = await onmhj.generateReport({ reportAuth: 'agent' }, date, JSON.stringify({ references }), {
+    previousReport,
+    codexCommand: 'codex-native',
+    runAgent: () => ({ status: 0, stdout: output }),
+  });
+
+  assert.match(report, /^- \[외부 자료\]\(https:\/\/docs\.onmhj\.dev\/article\)$/m);
+  assert.doesNotMatch(report, /llama:8080/);
+});
+
 test('completes missing references in the final task reference section', () => {
   const references = [
     { title: '첫 자료', url: 'https://docs.onmhj.dev/first' },

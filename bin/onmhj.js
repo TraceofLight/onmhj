@@ -15,6 +15,7 @@ const { generateReport } = require('./cli/report-generate');
 const { readReportJob, reportScheduleState } = require('./cli/report-jobs');
 const { buildReportPrompt } = require('./cli/report-prompt');
 const { tryScheduleReportJobs } = require('./cli/report-schedule');
+const { normalizePriorReport } = require('./cli/report-contract');
 const { completeReportReferences, validateReport } = require('./cli/report-validation');
 const { processReportJobs, runEjmhj, worker } = require('./cli/report-worker');
 const { selftest } = require('./cli/selftest');
@@ -46,6 +47,7 @@ module.exports = {
   completeReportReferences,
   config,
   extractExternalReferences,
+  normalizePriorReport,
   generateReport,
   hasSessionFailure,
   ingestKnownSessions,

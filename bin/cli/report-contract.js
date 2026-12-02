@@ -63,6 +63,23 @@ function referenceMarkdown(reference) {
   return `[${title}](${reference.url})`;
 }
 
+// Prior reports from before the ID contract keep bare `- URL` lines. Rewrite catalogued ones to the
+// rendered form, and drop bare lines the URL policy rejects or the catalog no longer contains,
+// so the preservation check never asks the model to echo them.
+function normalizePriorReport(previousReport, references) {
+  if (!previousReport) return '';
+  const catalog = new Map(references.map(reference => [reference.url, reference]));
+  const bare = /^(\s*)- (https?:\/\/\S+)\s*$/;
+  const lines = String(previousReport).split('\n').flatMap(line => {
+    const match = bare.exec(line);
+    if (!match) return [line];
+    const [reference] = extractExternalReferences(match[2]);
+    const known = reference && catalog.get(reference.url);
+    return known ? [`${match[1]}- ${referenceMarkdown(known)}`] : [];
+  });
+  return lines.join('\n');
+}
+
 function renderReportReferenceIds(report, references, previousReport) {
   const priorUrls = new Set(extractExternalReferences(previousReport).map(reference => reference.url));
   if (extractExternalReferences(report).some(reference => !priorUrls.has(reference.url))) {
@@ -79,6 +96,7 @@ function renderReportReferenceIds(report, references, previousReport) {
 }
 
 module.exports = {
+  normalizePriorReport,
   rawReferenceEvidence,
   rawReferences,
   referenceMarkdown,

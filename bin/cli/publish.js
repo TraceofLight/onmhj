@@ -7,7 +7,7 @@ const { assertCleanIndex, commitArtifacts, isGitRepo } = require('./git');
 const { acquireLock, releaseLock } = require('./locks');
 const { writeInternalLog } = require('./log');
 const { publicationLockFile } = require('./paths');
-const { rawReferences } = require('./report-contract');
+const { normalizePriorReport, rawReferences } = require('./report-contract');
 const { writeReportBasis } = require('./report-freshness');
 const { generateReport } = require('./report-generate');
 const { syncRepo } = require('./report-repo');
@@ -146,8 +146,8 @@ async function runFullReportUnlocked(cfg, date, opts = {}) {
   if (!prepared) throw new Error(`no events for ${date}`);
   const createReport = opts.generateReport || generateReport;
   const reportTarget = path.join(cfg.repoPath, 'reports', date + '.md');
-  const previousReport = fs.existsSync(reportTarget) ? fs.readFileSync(reportTarget, 'utf8') : '';
   const references = rawReferences(prepared.raw);
+  const previousReport = normalizePriorReport(fs.existsSync(reportTarget) ? fs.readFileSync(reportTarget, 'utf8') : '', references);
   const generatedReport = await createReport(cfg, date, prepared.raw, { previousReport });
   const report = validateReport(
     completeReportReferences(generatedReport, references, cfg.reportLanguage),
