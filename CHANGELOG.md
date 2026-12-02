@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.24 - 2026-12-02
+
+- Judged a report stale by what a turn produced, not by which user message heads it. A new event, or an event whose assistant response or status changed, makes a report stale; a prompt that a parser fix re-picked, a removed event, or key order does not. Basis sidecars written by 0.1.23 (version 1 hashed the prompt too) are ignored and rebuilt from the raw committed with the report.
+- Read raw files over one MiB when comparing a report with its committed raw. `git show` output was cut at the default 1 MiB buffer, so every event of a large day looked new and the report was queued for regeneration.
+
 ## 0.1.23 - 2026-12-02
 
 - Regenerated a report whose raw gained evidence after it was written. A valid report was reused whenever its references still validated, so events another device published later (or this device had spooled) never reached the report. Each report now records the events it was built from (`state/report-basis/<date>.json`; reports written earlier fall back to the raw committed with them), and a job reuses the report only while that basis still covers the raw. A new event, or an event whose conversation text changed, makes the report stale; removed events and formatting-only rewrites do not.
