@@ -9,6 +9,7 @@ function run(cmd, args, cwd, allowFail = false) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
+    maxBuffer: 1 << 30,
   });
   if (!allowFail && out.status !== 0) {
     throw new Error((out.stderr || out.stdout || `${cmd} failed`).trim());

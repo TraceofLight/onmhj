@@ -5,6 +5,9 @@ const { loadEvents, loadEventsForLocalDate, mergeEvents } = require('./events');
 const { gitValue, run } = require('./git');
 const { readJson, readJsonFromString } = require('./util');
 
+// Bump when the hashed fields change; sidecars of another version are ignored and rebuilt from the committed raw.
+const BASIS_VERSION = 2;
+
 function rawRelPath(date) {
   return `raw/ai-sessions/${date}.jsonl`;
 }
@@ -26,26 +29,27 @@ function eventKey(event) {
   return ['event', event.tsUtc || event.ts || '', event.event || '', event.sessionId || '', event.deviceId || ''].join('|');
 }
 
-// Only the conversation text counts: formatting, ordering, and status-only rewrites do not change a report's evidence.
-function eventText(event) {
+// What a report's evidence is for one turn: its outcome. The prompt is not part of it, because parser fixes re-pick
+// which user message heads a turn without any new work; a response that appears, grows, or changes does count.
+function eventState(event) {
   return [
-    event.prompt || event.promptPreview || '',
     event.assistantResponse || event.assistantResponsePreview || '',
+    event.status || '',
   ].join('\u0000');
 }
 
-// What a report was built from: each event key mapped to a hash of its conversation text.
+// What a report was built from: each event key mapped to a hash of its outcome.
 function basisOf(rawText) {
   const basis = {};
   for (const line of String(rawText || '').split('\n')) {
     if (!line) continue;
     const event = readJsonFromString(line, null);
-    if (event) basis[shortHash(eventKey(event), 12)] = shortHash(eventText(event), 8);
+    if (event) basis[shortHash(eventKey(event), 12)] = shortHash(eventState(event), 8);
   }
   return basis;
 }
 
-// True when the working basis holds an event the report's basis did not have, or one whose text changed.
+// True when the working basis holds an event the report's basis did not have, or one whose outcome changed.
 function basisHasNewEvidence(reportBasis, workingBasis) {
   return Object.entries(workingBasis).some(([key, text]) => reportBasis[key] !== text);
 }
@@ -64,7 +68,7 @@ function readWorkingRaw(cfg, date) {
 // a report git has never recorded cannot be proven stale and is left alone.
 function reportBasis(cfg, date) {
   const recorded = readJson(basisFile(cfg, date), null);
-  if (recorded && recorded.events) return recorded.events;
+  if (recorded && recorded.version === BASIS_VERSION && recorded.events) return recorded.events;
   const commit = gitValue(['log', '-1', '--format=%H', '--', reportRelPath(date)], cfg.repoPath);
   if (!commit) return fs.existsSync(path.join(cfg.repoPath, reportRelPath(date))) ? undefined : null;
   const committed = run('git', ['show', `${commit}:${rawRelPath(date)}`], cfg.repoPath, true);
@@ -82,7 +86,7 @@ function reportIsCurrent(cfg, date) {
 function writeReportBasis(cfg, date, rawText) {
   const target = basisFile(cfg, date);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, JSON.stringify({ version: 1, events: basisOf(rawText) }) + '\n');
+  fs.writeFileSync(target, JSON.stringify({ version: BASIS_VERSION, events: basisOf(rawText) }) + '\n');
   return target;
 }
 

@@ -68,10 +68,14 @@ test('raw with an event the report did not have is new evidence', () => {
   assert.equal(hasNewEvidence(committed, committed + eventLine('b', 'second')), true);
 });
 
-test('changed conversation text is new evidence, but status or order alone is not', () => {
+test('a changed outcome is new evidence, but a re-picked prompt or key order alone is not', () => {
   const committed = eventLine('a', 'first', 'short');
   assert.equal(hasNewEvidence(committed, eventLine('a', 'first', 'short and longer')), true);
-  const reordered = JSON.stringify({ status: 'pending', sourceId: 'a', prompt: 'first', assistantResponse: 'short', sessionId: 's1', deviceId: 'mac', event: 'AISessionTurn', localDate: date, tsUtc: `${date}T01:00:00.000Z` }) + '\n';
+  assert.equal(hasNewEvidence(committed, eventLine('a', 'first', '')), true);
+  const finished = JSON.stringify({ ...JSON.parse(committed), status: 'pending' }) + '\n';
+  assert.equal(hasNewEvidence(finished, committed), true);
+  assert.equal(hasNewEvidence(committed, eventLine('a', 'another message of the same turn', 'short')), false);
+  const reordered = JSON.stringify({ status: 'complete', sourceId: 'a', prompt: 'first', assistantResponse: 'short', sessionId: 's1', deviceId: 'mac', event: 'AISessionTurn', localDate: date, tsUtc: `${date}T01:00:00.000Z` }) + '\n';
   assert.equal(hasNewEvidence(committed, reordered), false);
 });
 
@@ -255,4 +259,18 @@ test('a job deferred behind another device claim is rescheduled without counting
   assert.equal(job.status, 'pending');
   assert.equal(job.attempts, 2);
   assert.ok(new Date(job.nextAttemptAt) > new Date());
+});
+
+test('a report committed with a raw file over one MiB still yields its basis', () => {
+  const pair = createPair();
+  const cfg = { configPath: path.join(pair.tmp, 'config.json'), repoPath: pair.first, stateDir: path.join(pair.tmp, 'state'), timeZone: 'Asia/Seoul' };
+  fs.mkdirSync(path.join(pair.first, 'reports'), { recursive: true });
+  const filler = 'x'.repeat(2000);
+  const lines = [];
+  for (let index = 0; index < 700; index += 1) lines.push(eventLine(`win-${index}`, filler).trim());
+  fs.writeFileSync(path.join(pair.first, 'raw', 'ai-sessions', `${date}.jsonl`), lines.join('\n') + '\n');
+  fs.writeFileSync(path.join(pair.first, 'reports', `${date}.md`), validReport());
+  commitAll(pair.first, 'big report');
+  assert.ok(fs.statSync(path.join(pair.first, 'raw', 'ai-sessions', `${date}.jsonl`)).size > 1024 * 1024);
+  assert.equal(reportIsCurrent(cfg, date), true);
 });
