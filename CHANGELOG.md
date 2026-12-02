@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.25 - 2026-12-02
+
+- Stopped regenerating an older report from failing the prior-content check over its reference lines. Reports written before the reference-ID contract keep bare `- URL` lines, while the prompt told the model to write references only as catalog IDs and also to preserve every prior line verbatim; the model followed the ID rule, every bare line went missing, and the retry could still drop one. Before generating and before validating, the prior report is now normalized: a bare URL line that is in the reference catalog becomes the rendered `- [title](url)` line, and a bare URL line the URL policy rejects (placeholder or single-label hosts such as `http://llama:8080/v1`) or the catalog no longer contains is dropped, so it is neither shown to the model nor required in the result. The regenerated report therefore loses those policy-rejected lines. Body lines the model rewrites are still caught by the existing retry.
+
 ## 0.1.24 - 2026-12-02
 
 - Judged a report stale by what a turn produced, not by which user message heads it. A new event, or an event whose assistant response or status changed, makes a report stale; a prompt that a parser fix re-picked, a removed event, or key order does not. Basis sidecars written by 0.1.23 (version 1 hashed the prompt too) are ignored and rebuilt from the raw committed with the report.
