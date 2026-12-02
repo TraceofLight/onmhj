@@ -147,13 +147,16 @@ async function runFullReportUnlocked(cfg, date, opts = {}) {
   const createReport = opts.generateReport || generateReport;
   const reportTarget = path.join(cfg.repoPath, 'reports', date + '.md');
   const references = rawReferences(prepared.raw);
-  const previousReport = normalizePriorReport(fs.existsSync(reportTarget) ? fs.readFileSync(reportTarget, 'utf8') : '', references);
+  const storedReport = fs.existsSync(reportTarget) ? fs.readFileSync(reportTarget, 'utf8') : '';
+  const previousReport = normalizePriorReport(storedReport, references);
   const generatedReport = await createReport(cfg, date, prepared.raw, { previousReport });
+  // A reused stored report is its own prior content; only newly written text is held to the normalized one.
+  const priorContent = generatedReport === storedReport ? storedReport : previousReport;
   const report = validateReport(
     completeReportReferences(generatedReport, references, cfg.reportLanguage),
     date,
     cfg.reportLanguage,
-    previousReport,
+    priorContent,
     references,
     { requireTaskFormat: true },
   );

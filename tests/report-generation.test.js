@@ -1163,6 +1163,38 @@ test('completes a retried job from its valid stored report without regenerating 
   assert.equal(fs.readFileSync(reportTarget, 'utf8'), reportWithReferences());
 });
 
+test('reusing a stored report that still has bare URL lines passes its own preservation check', async () => {
+  const cfg = createRuntime();
+  const reportTarget = path.join(cfg.repoPath, 'reports', `${date}.md`);
+  fs.appendFileSync(path.join(cfg.stateDir, 'events', `${date}.jsonl`), JSON.stringify({
+    event: 'AISessionTurn',
+    source: 'codex-transcript',
+    sourceId: 'codex:session:reuse-turn',
+    provider: 'codex',
+    sessionId: 'session',
+    turnId: 'reuse-turn',
+    tsUtc: `${date}T02:00:00.000Z`,
+    localDate: date,
+    timeZone: 'Asia/Seoul',
+    deviceId: 'test-device',
+    cwd: cfg.repoPath,
+    prompt: '관련 자료를 확인해줘',
+    assistantResponse: '확인한 자료는 [외부 자료](https://docs.onmhj.dev/article)다.',
+    status: 'complete',
+  }) + '\n');
+  const stored = validReport().trimEnd()
+    + '\n\n#### 참고 자료\n\n- https://docs.onmhj.dev/article\n- http://llama:8080/v1\n';
+  fs.mkdirSync(path.dirname(reportTarget), { recursive: true });
+  fs.writeFileSync(reportTarget, stored);
+
+  await onmhj.runFullReport(cfg, date, {
+    noPush: true,
+    generateReport: async () => fs.readFileSync(reportTarget, 'utf8'),
+  });
+
+  assert.equal(fs.readFileSync(reportTarget, 'utf8'), stored);
+});
+
 test('full pipeline leaves an existing report untouched when regenerated content is destructive', async () => {
   const cfg = createRuntime();
   const reportTarget = path.join(cfg.repoPath, 'reports', `${date}.md`);
