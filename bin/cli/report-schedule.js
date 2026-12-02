@@ -13,6 +13,7 @@ const {
   reportCandidateDates,
   reportScheduleState,
 } = require('./report-jobs');
+const { reportIsCurrent } = require('./report-freshness');
 const { validateReport } = require('./report-validation');
 
 function hasValidReport(cfg, date) {
@@ -32,11 +33,17 @@ function hasValidReport(cfg, date) {
   }
 }
 
-function contiguousReportThrough(cfg, date) {
+// A valid report that predates newer raw evidence is not current; `freshDate` is the report written in this run.
+function reportUsable(cfg, date, freshDate) {
+  if (!hasValidReport(cfg, date)) return false;
+  return date === freshDate || reportIsCurrent(cfg, date);
+}
+
+function contiguousReportThrough(cfg, date, freshDate = date) {
   const floor = confirmedFloor(cfg);
   let through = floor;
   for (const candidate of reportCandidateDates(cfg, date).filter(item => item > floor && item <= date)) {
-    if (!hasValidReport(cfg, candidate)) break;
+    if (!reportUsable(cfg, candidate, freshDate)) break;
     through = candidate;
   }
   return through > floor ? through : '';
@@ -55,10 +62,14 @@ function hasUnpublishedLocalEvents(cfg, date) {
 }
 
 function shouldScheduleReportDate(cfg, date, state) {
-  if (hasValidReport(cfg, date)) return !state.localConfirmedThrough || date > state.localConfirmedThrough;
+  if (hasValidReport(cfg, date)) {
+    // Raw that gained evidence, published or still spooled, makes the report stale.
+    if (!reportIsCurrent(cfg, date)) return true;
+    return !state.localConfirmedThrough || date > state.localConfirmedThrough;
+  }
   // A report that only fails newer validation rules is not rewritten without new evidence.
   if (!fs.existsSync(path.join(cfg.repoPath, 'reports', date + '.md'))) return true;
-  return hasUnpublishedLocalEvents(cfg, date);
+  return hasUnpublishedLocalEvents(cfg, date) || !reportIsCurrent(cfg, date);
 }
 
 function tryScheduleReportJobs(cfg, now = new Date(), opts = {}) {

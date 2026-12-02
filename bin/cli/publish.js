@@ -3,12 +3,14 @@ const path = require('path');
 const { cleanupMapCache } = require('../report-map-reduce');
 const { config } = require('./config');
 const { loadEvents, loadEventsForLocalDate, mergeEvents } = require('./events');
-const { assertCleanIndex, commitArtifacts, isGitRepo, syncReportRepo } = require('./git');
+const { assertCleanIndex, commitArtifacts, isGitRepo } = require('./git');
 const { acquireLock, releaseLock } = require('./locks');
 const { writeInternalLog } = require('./log');
 const { publicationLockFile } = require('./paths');
 const { rawReferences } = require('./report-contract');
+const { writeReportBasis } = require('./report-freshness');
 const { generateReport } = require('./report-generate');
+const { syncRepo } = require('./report-repo');
 const {
   localEventDates,
   readLocalConfirmation,
@@ -36,7 +38,7 @@ const RAW_SESSION_COMMIT_MESSAGE = `data(sessions): publish raw AI sessions
 - daily, reports 및 confirmation 변경 제외`;
 
 function prepareRaw(cfg, key, opts = {}) {
-  const pulled = opts.pull === false ? false : syncReportRepo(cfg.repoPath);
+  const pulled = opts.pull === false ? false : syncRepo(cfg);
   const rawTarget = path.join(cfg.repoPath, 'raw', 'ai-sessions', key + '.jsonl');
   const events = mergeEvents(loadEvents(rawTarget), loadEventsForLocalDate(cfg, key));
   if (!events.length) return null;
@@ -56,7 +58,7 @@ function publishSessionEvents(cfg, opts = {}) {
   if (!acquireLock(lock)) throw new Error('report publication already running');
   try {
     assertCleanIndex(cfg.repoPath);
-    const pulled = syncReportRepo(cfg.repoPath);
+    const pulled = syncRepo(cfg);
     const scopes = reconciledSessionScopes(cfg);
     const dates = new Set([
       ...localEventDates(cfg, '9999-12-31'),
@@ -159,6 +161,7 @@ async function runFullReportUnlocked(cfg, date, opts = {}) {
   fs.writeFileSync(prepared.rawTarget, prepared.raw);
   fs.mkdirSync(path.dirname(reportTarget), { recursive: true });
   fs.writeFileSync(reportTarget, report);
+  const basisTarget = writeReportBasis(cfg, date, prepared.raw);
   const localConfirmedThrough = readLocalConfirmation(cfg).confirmedThrough || '';
   const confirmationThrough = opts.noPush
     ? ''
@@ -167,7 +170,7 @@ async function runFullReportUnlocked(cfg, date, opts = {}) {
   commitArtifacts(
     cfg,
     date,
-    [prepared.rawTarget, reportTarget, ...(confirmTarget ? [confirmTarget] : [])],
+    [prepared.rawTarget, reportTarget, basisTarget, ...(confirmTarget ? [confirmTarget] : [])],
     opts,
   );
   if (!opts.noPush && confirmationThrough) {

@@ -6,7 +6,7 @@ const { normalizeOpenAIExchange } = require('../session-parsers');
 const { ENTRY_FILE, config, configPath } = require('./config');
 const { appendEventRecord, upsertEventRecord } = require('./event-spool');
 const { loadEventsForLocalDate } = require('./events');
-const { findGitRoot, gitValue } = require('./git');
+const { findGitRoot, gitValue, inProgressOperation } = require('./git');
 const { writeInternalLog } = require('./log');
 const { internalLogFile, workerLogFile } = require('./paths');
 const { redactSecrets } = require('./references');
@@ -108,6 +108,8 @@ function status() {
   const jobs = listReportJobs(cfg);
   const localConfirmed = readLocalConfirmation(cfg).confirmedThrough || '(unset)';
   const floor = confirmedFloor(cfg) || '(unset)';
+  const repoOperation = cfg.repoPath ? inProgressOperation(cfg.repoPath) : '';
+  const stuckJobs = jobs.filter(job => job.status !== 'completed' && job.attempts >= 5).length;
   process.stdout.write([
     `config: ${configPath()}`,
     `state: ${cfg.stateDir}`,
@@ -139,6 +141,8 @@ function status() {
     `confirmedThrough: ${localConfirmed}`,
     `confirmedFloor: ${floor}`,
     `reportJobs: pending=${jobs.filter(job => job.status === 'pending').length} running=${jobs.filter(job => job.status === 'running').length} failed=${jobs.filter(job => job.status === 'failed').length} completed=${jobs.filter(job => job.status === 'completed').length}`,
+    `reportRepo: ${repoOperation ? `${repoOperation} in progress` : 'ok'}`,
+    `reportJobsStuck: ${stuckJobs}`,
     `todayEvents: ${events.length}`,
   ].join('\n') + '\n');
 }
