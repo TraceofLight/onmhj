@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.23 - 2026-12-02
+
+- Regenerated a report whose raw gained evidence after it was written. A valid report was reused whenever its references still validated, so events another device published later (or this device had spooled) never reached the report. Each report now records the events it was built from (`state/report-basis/<date>.json`; reports written earlier fall back to the raw committed with them), and a job reuses the report only while that basis still covers the raw. A new event, or an event whose conversation text changed, makes the report stale; removed events and formatting-only rewrites do not.
+- Claimed a report date on the remote before generating it. A device pushes a create-only `refs/locks/report/<date>` ref (a blob naming the device), so two devices no longer spend hours generating the same date; the loser defers its job, and a claim older than six hours is taken over by compare-and-swap. A repo without an upstream skips the claim.
+- Stopped the report repo from getting stuck mid-rebase. `git pull --rebase` conflicts abort the rebase, back up unpushed commits on `onmhj/recovery-<time>`, and realign with upstream; a rejected push is retried on top of upstream, and a commit that loses a conflict raises a superseded error so the job re-evaluates. A rebase or merge left by an earlier crash is aborted before the clean-index check.
+- Added a macOS notification and a `report_job_stuck` log entry once a job has failed five times, and `reportRepo` and `reportJobsStuck` lines to `onmhj status`.
+
 ## 0.1.22 - 2026-12-01
 
 - Ran the Windows `catchup` scheduled task through `conhost.exe --headless` so the hourly run no longer opens a console window. Run `onmhj schedule install` again after updating to re-register the task.
