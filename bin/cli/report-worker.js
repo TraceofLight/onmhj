@@ -179,6 +179,8 @@ async function worker() {
 }
 
 module.exports = {
+  deferJob,
+  notifyStuck,
   processReportJobs,
   runEjmhj,
   runReportJob,

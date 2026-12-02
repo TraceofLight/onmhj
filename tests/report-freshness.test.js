@@ -230,3 +230,29 @@ test('a repo left mid-rebase is healed before the clean-index check', () => {
   assertCleanIndex(pair.first);
   assert.equal(fs.existsSync(path.join(pair.first, '.git', 'rebase-merge')), false);
 });
+
+test('a stuck report job is logged and notified only after repeated failures', (t) => {
+  const { notifyStuck } = require('../bin/cli/report-worker');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'onmhj-stuck-'));
+  const cfg = { configPath: path.join(tmp, 'config.json'), stateDir: path.join(tmp, 'state'), timeZone: 'Asia/Seoul' };
+  const spawned = t.mock.method(childProcess, 'spawnSync', () => ({ status: 0 }));
+  notifyStuck(cfg, date, 4, new Error('early'));
+  assert.equal(spawned.mock.callCount(), 0);
+  notifyStuck(cfg, date, 5, new Error('boom'));
+  assert.equal(spawned.mock.callCount(), process.platform === 'darwin' ? 1 : 0);
+  const logged = fs.readdirSync(path.join(tmp, 'state'), { recursive: true }).filter((name) => String(name).endsWith('.jsonl'));
+  const text = logged.map((name) => fs.readFileSync(path.join(tmp, 'state', String(name)), 'utf8')).join('');
+  assert.match(text, /report_job_stuck/);
+  assert.match(text, /boom/);
+});
+
+test('a job deferred behind another device claim is rescheduled without counting an attempt', () => {
+  const { deferJob } = require('../bin/cli/report-worker');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'onmhj-defer-'));
+  const cfg = { configPath: path.join(tmp, 'config.json'), stateDir: path.join(tmp, 'state'), timeZone: 'Asia/Seoul' };
+  assert.equal(deferJob(cfg, date, { attempts: 2, status: 'running' }), false);
+  const job = onmhj.readReportJob(cfg, date);
+  assert.equal(job.status, 'pending');
+  assert.equal(job.attempts, 2);
+  assert.ok(new Date(job.nextAttemptAt) > new Date());
+});
