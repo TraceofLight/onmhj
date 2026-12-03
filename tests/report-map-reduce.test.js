@@ -8,6 +8,7 @@ const { chunkRawEvents } = require('../bin/report-chunks');
 const {
   buildMapPrompt,
   mapRawEvidence,
+  mapSummaryFormat,
   reduceMapSummaries,
   summaryBytes,
   validateMapSummary,
@@ -101,6 +102,47 @@ test('accepts a valid map summary wrapped in a Markdown JSON fence', () => {
   const [chunk] = chunkRawEvents(rawEvents(1), { targetBytes: 4096 });
 
   assert.doesNotThrow(() => validateMapSummary(`\`\`\`json\n${summaryFor(chunk)}\n\`\`\``, chunk));
+});
+
+test('map summary schema allows only the chunk ID, its evidence IDs and its collected URLs', () => {
+  const raw = JSON.stringify({
+    event: 'AISessionTurn',
+    sourceId: 'source-reference',
+    references: [{ url: 'https://docs.onmhj.dev/allowed', title: '허용 자료' }],
+  }) + '\n';
+  const [withReference] = chunkRawEvents(raw, { targetBytes: 4096 });
+  const [withoutReference] = chunkRawEvents(rawEvents(2), { targetBytes: 4096 });
+
+  const schema = mapSummaryFormat(withReference).json_schema.schema;
+  const task = schema.properties.tasks.items;
+  assert.deepEqual(schema.properties.chunkId.enum, [withReference.chunkId]);
+  assert.deepEqual(task.properties.evidenceIds.items.enum, ['source-reference']);
+  assert.deepEqual(task.properties.references.items.properties.url.enum, ['https://docs.onmhj.dev/allowed']);
+  for (const field of ['background', 'process', 'decisions', 'results', 'followUps']) {
+    assert.deepEqual(task.properties[field], { type: 'array', items: { type: 'string' } });
+    assert.ok(task.required.includes(field));
+  }
+  const empty = mapSummaryFormat(withoutReference).json_schema.schema.properties.tasks.items.properties.references;
+  assert.equal(empty.maxItems, 0);
+});
+
+test('passes the chunk schema to every map attempt', async () => {
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onmhj-map-format-'));
+  const formats = [];
+  await mapRawEvidence({
+    date: '2026-07-14',
+    language: 'ko',
+    raw: rawEvents(4),
+    stateDir,
+    targetBytes: 1800,
+    async runPrompt(_prompt, chunk, options) {
+      formats.push([chunk, options.responseFormat]);
+      return summaryFor(chunk);
+    },
+  });
+
+  assert.ok(formats.length > 1);
+  for (const [chunk, format] of formats) assert.deepEqual(format, mapSummaryFormat(chunk));
 });
 
 test('runs no more than three map subagents concurrently', async () => {

@@ -784,6 +784,26 @@ test('collects streamed API content and drops reasoning deltas', async () => {
   assert.deepEqual(value, { choices: [{ message: { content: '# 보고서' } }] });
 });
 
+test('rejects an API event stream that ends early or at the token limit', async () => {
+  const stream = (text) => onmhj.requestApi(
+    'https://llm.example/v1/chat/completions',
+    { method: 'POST' },
+    { model: 'report-model', stream: true },
+    async () => ({ ok: true, status: 200, text: async () => text }),
+  );
+  const chunk = (choice) => `data: ${JSON.stringify({ choices: [{ index: 0, ...choice }] })}\n\n`;
+
+  await assert.rejects(() => stream(chunk({ delta: { content: '{"tasks":[' } })), /stream ended before completion/);
+  await assert.rejects(
+    () => stream(chunk({ delta: { content: '{"tasks":[' } }) + chunk({ delta: {}, finish_reason: 'length' }) + 'data: [DONE]\n\n'),
+    /reached the token limit/,
+  );
+  assert.deepEqual(
+    await stream(chunk({ delta: { content: '{}' } }) + chunk({ delta: {}, finish_reason: 'stop' })),
+    { choices: [{ message: { content: '{}' } }] },
+  );
+});
+
 test('reports errors sent inside an API event stream', async () => {
   await assert.rejects(
     () => onmhj.requestApi(
@@ -1041,6 +1061,65 @@ test('bounds the final reducer input with intermediate summary reductions', asyn
   const finalPrompt = prompts.find(prompt => prompt.includes('--- validated chunk summaries JSONL ---'));
   assert.ok(finalPrompt);
   assert.ok(Buffer.byteLength(finalPrompt) < 64 * 1024 + 8 * 1024);
+});
+
+test('API map and intermediate reduce requests pin each chunk with a JSON schema', async () => {
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onmhj-structured-report-'));
+  const raw = Array.from({ length: 8 }, (_, index) => JSON.stringify({
+    event: 'AISessionTurn',
+    sourceId: `structured-source-${index}`,
+    deviceId: 'device',
+    provider: 'codex',
+    sessionId: `session-${index}`,
+    tsUtc: `${date}T0${index}:00:00.000Z`,
+    prompt: `작업 ${index} ` + '가'.repeat(200),
+    assistantResponse: `결과 ${index} ` + '나'.repeat(200),
+  })).join('\n') + '\n';
+  const bodies = [];
+
+  await onmhj.generateReport(
+    { reportAuth: 'api', reportApiBaseUrl: 'https://llm.example/v1', reportApiModel: 'm', reportApiKeyEnv: 'ONMHJ_TEST_KEY', reportLanguage: 'ko', stateDir },
+    date,
+    raw,
+    {
+      env: { ONMHJ_TEST_KEY: 'secret-value' },
+      targetBytes: 1200,
+      async requestApi(_url, _options, body) {
+        bodies.push(body);
+        const input = body.messages[0].content;
+        if (!input.includes('--- chunk metadata ---')) return { choices: [{ message: { content: validReport() } }] };
+        const metadata = JSON.parse(input.split('--- chunk metadata ---\n')[1].split('\n')[0]);
+        const intermediate = input.includes('retain every supplied evidence ID');
+        const summary = {
+          schemaVersion: 1,
+          chunkId: metadata.chunkId,
+          tasks: [{
+            title: `청크 ${metadata.index}`,
+            background: intermediate ? [] : ['가'.repeat(7000)],
+            process: [],
+            decisions: [],
+            results: [],
+            followUps: [],
+            evidenceIds: metadata.evidence,
+            references: [],
+          }],
+        };
+        return { choices: [{ message: { content: JSON.stringify(summary) } }] };
+      },
+    },
+  );
+
+  const chunkBodies = bodies.filter(body => body.messages[0].content.includes('--- chunk metadata ---'));
+  assert.ok(chunkBodies.some(body => body.messages[0].content.includes('retain every supplied evidence ID')));
+  for (const body of chunkBodies) {
+    const metadata = JSON.parse(body.messages[0].content.split('--- chunk metadata ---\n')[1].split('\n')[0]);
+    const schema = body.response_format.json_schema.schema;
+    assert.equal(body.response_format.type, 'json_schema');
+    assert.deepEqual(schema.properties.chunkId.enum, [metadata.chunkId]);
+    assert.deepEqual(schema.properties.tasks.items.properties.evidenceIds.items.enum, metadata.evidence);
+  }
+  const finalBody = bodies.find(body => body.messages[0].content.includes('--- validated chunk summaries JSONL ---'));
+  assert.equal('response_format' in finalBody, false);
 });
 
 test('full pipeline commits raw, report, and confirmation without daily evidence', async () => {

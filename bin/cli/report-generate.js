@@ -83,6 +83,7 @@ function reportBackend(cfg, deps = {}) {
     options.effort && cfg.reportAuth === 'api' ? { ...cfg, reportApiEffort: options.effort } : cfg,
     prompt,
     deps,
+    options,
   ));
 }
 
@@ -128,14 +129,14 @@ async function generateReport(cfg, date, raw, deps = {}) {
       segments,
       stateDir: cfg.stateDir,
       targetBytes,
-      runPrompt: runBackend,
+      runPrompt: (prompt, _chunk, options) => runBackend(prompt, options),
     });
     summaryTasks = mapped.summaries.flatMap(summary => summary.tasks);
     const summaries = await reduceMapSummaries({
       date,
       language,
       summaries: mapped.summaries,
-      runPrompt: async reducePrompt => redactSecrets(await callReportBackend(cfg, reducePrompt, deps)),
+      runPrompt: async (reducePrompt, _chunk, options) => redactSecrets(await callReportBackend(cfg, reducePrompt, deps, options)),
     });
     prompt = buildReducePrompt(date, summaries, raw, language, previousReport);
   }

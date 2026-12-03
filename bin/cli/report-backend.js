@@ -126,10 +126,13 @@ async function requestApi(url, options, body, fetchImpl = fetch) {
 }
 
 // Collects streamed content deltas into the non-streaming response shape; reasoning deltas are dropped.
+// A stream cut before its end, or stopped at the token limit, would hand back silently truncated text.
 function parseEventStream(text) {
   let content = '';
+  let finished = false;
   for (const line of String(text).split(/\r?\n/)) {
     const data = line.startsWith('data:') ? line.slice(5).trim() : '';
+    if (data === '[DONE]') finished = true;
     if (!data || data === '[DONE]') continue;
     let event;
     try {
@@ -138,9 +141,13 @@ function parseEventStream(text) {
       throw new Error('report API returned an invalid event stream');
     }
     if (event.error) throw new Error(`report API failed: ${redactSecrets(event.error.message || 'stream error')}`);
-    const delta = event.choices && event.choices[0] && event.choices[0].delta;
+    const choice = event.choices && event.choices[0];
+    const delta = choice && choice.delta;
     if (delta && typeof delta.content === 'string') content += delta.content;
+    if (choice && choice.finish_reason === 'length') throw new Error('report API output reached the token limit');
+    if (choice && choice.finish_reason) finished = true;
   }
+  if (!finished) throw new Error('report API stream ended before completion');
   return { choices: [{ message: { content } }] };
 }
 
@@ -175,7 +182,7 @@ function reportApiKeySources(cfg) {
   return cfg.reportApiKeyFile ? `${name} (env or ${cfg.reportApiKeyFile})` : name;
 }
 
-async function callReportBackend(cfg, prompt, deps = {}) {
+async function callReportBackend(cfg, prompt, deps = {}, options = {}) {
   if (cfg.reportAuth === 'api') {
     if (!cfg.reportApiBaseUrl) throw new Error('report API base URL is required');
     if (!cfg.reportApiModel) throw new Error('report API model is required');
@@ -194,6 +201,7 @@ async function callReportBackend(cfg, prompt, deps = {}) {
         model: cfg.reportApiModel,
         stream: true,
         ...(cfg.reportApiEffort ? { reasoning_effort: cfg.reportApiEffort } : {}),
+        ...(options.responseFormat ? { response_format: options.responseFormat } : {}),
         messages: [{ role: 'user', content: prompt }],
       },
     );

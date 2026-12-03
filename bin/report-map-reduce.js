@@ -50,6 +50,53 @@ function buildMapPrompt(date, language, chunk, options = {}) {
   ].join('\n');
 }
 
+// Structured-output schema mirroring validateMapSummary, so an API backend that enforces JSON schema can
+// only emit this chunk's ID, its evidence IDs and its collected URLs. Agent backends ignore it.
+function mapSummaryFormat(chunk) {
+  const strings = { type: 'array', items: { type: 'string' } };
+  const evidenceIds = { type: 'array', minItems: 1, items: { type: 'string', enum: chunk.evidenceIds } };
+  const references = chunk.referenceUrls.length
+    ? {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['url', 'title', 'evidenceIds'],
+        properties: { url: { type: 'string', enum: chunk.referenceUrls }, title: { type: 'string' }, evidenceIds },
+      },
+    }
+    : { type: 'array', maxItems: 0, items: { type: 'string' } };
+  const fields = ['background', 'process', 'decisions', 'results', 'followUps'];
+  const task = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['title', ...fields, 'evidenceIds', 'references'],
+    properties: {
+      title: { type: 'string', minLength: 1 },
+      ...Object.fromEntries(fields.map(field => [field, strings])),
+      evidenceIds,
+      references,
+    },
+  };
+  return {
+    type: 'json_schema',
+    json_schema: {
+      name: 'map_summary',
+      strict: true,
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['schemaVersion', 'chunkId', 'tasks'],
+        properties: {
+          schemaVersion: { type: 'integer', enum: [1] },
+          chunkId: { type: 'string', enum: [chunk.chunkId] },
+          tasks: { type: 'array', items: task },
+        },
+      },
+    },
+  };
+}
+
 function stringArray(value, label) {
   if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) {
     throw new Error(`map summary ${label} must be a string array`);
@@ -124,9 +171,10 @@ async function mapLimit(items, limit, mapper) {
 async function runValidatedPrompt(runPrompt, prompt, chunk, options = {}) {
   let lastError;
   let retryPrompt = prompt;
+  const responseFormat = mapSummaryFormat(chunk);
   for (let attempt = 0; attempt < MAP_ATTEMPTS; attempt += 1) {
     try {
-      const summary = validateMapSummary(await runPrompt(retryPrompt, chunk), chunk);
+      const summary = validateMapSummary(await runPrompt(retryPrompt, chunk, { responseFormat }), chunk);
       return summary;
     } catch (error) {
       // The model tracks the requested size only loosely; a valid output smaller than its input still makes progress.
@@ -319,6 +367,7 @@ module.exports = {
   buildMapPrompt,
   cleanupMapCache,
   mapRawEvidence,
+  mapSummaryFormat,
   reduceMapSummaries,
   summaryBytes,
   validateMapSummary,
