@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.27 - 2026-12-03
+
+- Constrained chunk map and intermediate reduce requests with a JSON schema when reports use an API backend. A local model (Qwen) regenerating older reports kept failing with `map summary decisions must be a string array` (an empty field written as `null`), `invalid JSON` (output cut mid-string), `unknown evidence ID`, `unsupported reference`, or `contract mismatch`. Each request now sends `response_format` with the chunk ID and schema version pinned, evidence IDs and reference URLs limited to the chunk's own, and every list field typed as a string array, so a server that enforces structured output cannot emit those shapes. Agent backends and the final Markdown call are unchanged, and the existing validation still runs.
+- Rejected a streamed API response that ends without a finish reason or `[DONE]`, or stops at the token limit, instead of returning the truncated text.
+
 ## 0.1.26 - 2026-12-02
 
 - Fixed a 0.1.25 regression: reusing a valid stored report whose reference section still has bare `- URL` lines failed with `report must preserve prior report content`, because the stored report was checked against its normalized form. A reused report is now checked against itself, and only newly generated text is held to the normalized prior content. Jobs that failed this way (for example a date whose report had already been pushed) pass on the next retry.
