@@ -80,9 +80,45 @@ function normalizePriorReport(previousReport, references) {
   return lines.join('\n');
 }
 
-function renderReportReferenceIds(report, references, previousReport) {
+const LINK_ONLY_LINE = /^(\s*)- (?:\[[^\]\n]*\]\(<?)?(https?:\/\/[^\s<>)]+)>?\)?\s*$/;
+const MARKDOWN_LINK = /\[([^\]\n]+)\]\(<?(https?:\/\/[^\s<>)]+)>?\)/g;
+const BARE_URL = /https?:\/\/[^\s<>"`\[\]]+/g;
+
+function catalogReference(token, catalog) {
+  const [found] = extractExternalReferences(token);
+  return (found && catalog.get(found.url)) || null;
+}
+
+function referenceLabel(reference) {
+  return reference.title || reference.url.replace(/^https?:\/\//, '');
+}
+
+// A model copies URLs out of the evidence into prose or writes them as plain lines. A URL the catalog holds is
+// the collected original, so code turns it into the rendered line or the plain label instead of failing the report;
+// an invented URL stays untouched and is rejected by the caller.
+function rewriteCatalogUrls(report, references, previousReport) {
+  const priorLines = new Set(String(previousReport).split('\n'));
+  const catalog = new Map(references.map(reference => [reference.url, reference]));
+  return String(report).split('\n').map(line => {
+    if (priorLines.has(line)) return line;
+    const only = LINK_ONLY_LINE.exec(line);
+    const own = only && catalogReference(only[2], catalog);
+    if (own) return `${only[1]}- ${referenceMarkdown(own)}`;
+    const labelled = line.replace(MARKDOWN_LINK, (match, text, url) => (catalogReference(url, catalog) ? text : match));
+    return labelled.replace(BARE_URL, token => {
+      const [, url, tail] = /^(.*?)([.,;:!?]*)$/.exec(token);
+      const reference = catalogReference(url, catalog);
+      return reference ? referenceLabel(reference) + tail : token;
+    });
+  }).join('\n');
+}
+
+function renderReportReferenceIds(rawReport, references, previousReport) {
   const priorUrls = new Set(extractExternalReferences(previousReport).map(reference => reference.url));
-  if (extractExternalReferences(report).some(reference => !priorUrls.has(reference.url))) {
+  const report = rewriteCatalogUrls(rawReport, references, previousReport);
+  // Catalog URLs left after the rewrite are lines code rendered itself; anything else is an invented link.
+  const allowed = new Set([...priorUrls, ...references.map(reference => reference.url)]);
+  if (extractExternalReferences(report).some(reference => !allowed.has(reference.url))) {
     throw new Error('report must use reference IDs for new links');
   }
   const catalog = new Map(reportReferenceCatalog(references).map(reference => [reference.id, reference]));

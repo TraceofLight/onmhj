@@ -123,7 +123,11 @@ function validateMapSummary(output, chunk) {
   const cited = new Set();
   for (const task of value.tasks) {
     if (!task || typeof task.title !== 'string' || !task.title.trim()) throw new Error('map summary task title is required');
-    for (const field of ['background', 'process', 'decisions', 'results', 'followUps']) stringArray(task[field], field);
+    // A model writes an empty list as null; that carries the same meaning, so accept it as an empty list.
+    for (const field of ['background', 'process', 'decisions', 'results', 'followUps']) {
+      if (task[field] === null || task[field] === undefined) task[field] = [];
+      stringArray(task[field], field);
+    }
     const evidenceIds = stringArray(task.evidenceIds, 'evidenceIds');
     if (!evidenceIds.length) throw new Error('map summary task evidenceIds are required');
     if (evidenceIds.some(id => !allowed.has(id))) throw new Error('map summary contains unknown evidence ID');

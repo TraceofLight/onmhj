@@ -54,6 +54,14 @@ function basisHasNewEvidence(reportBasis, workingBasis) {
   return Object.entries(workingBasis).some(([key, text]) => reportBasis[key] !== text);
 }
 
+// The raw lines a report has not covered yet: events missing from its basis or whose outcome changed since.
+function uncoveredRaw(reportBasis, rawText) {
+  return String(rawText || '').split('\n').filter(line => {
+    const event = line && readJsonFromString(line, null);
+    return event && reportBasis[shortHash(eventKey(event), 12)] !== shortHash(eventState(event), 8);
+  }).map(line => `${line}\n`).join('');
+}
+
 function hasNewEvidence(reportRaw, workingRaw) {
   return basisHasNewEvidence(basisOf(reportRaw), basisOf(workingRaw));
 }
@@ -93,7 +101,9 @@ function writeReportBasis(cfg, date, rawText) {
 module.exports = {
   basisOf,
   hasNewEvidence,
+  reportBasis,
   reportIsCurrent,
   readWorkingRaw,
+  uncoveredRaw,
   writeReportBasis,
 };

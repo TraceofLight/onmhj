@@ -1,6 +1,7 @@
 const { escapeReportTildes } = require('../report-markdown');
 const { extractExternalReferences, mergeReferences } = require('./references');
 const { referenceMarkdown, reportContract } = require('./report-contract');
+const { assertPriorContentKept } = require('./report-preservation');
 
 function validateOrderedSections(value, sections, level, label) {
   let previous = -1;
@@ -117,14 +118,7 @@ function validateReport(value, date, language = 'ko', previousReport = '', refer
   if (taskFormat) validateTaskReport(report, contract, references);
   else validateLegacyReport(report, contract, references);
   const escaped = escapeReportTildes(report);
-  const remaining = new Map();
-  for (const line of escaped.replace(/\r\n/g, '\n').split('\n')) remaining.set(line, (remaining.get(line) || 0) + 1);
-  const priorLines = escapeReportTildes(String(previousReport).replace(/\r\n/g, '\n')).split('\n');
-  for (const line of priorLines.filter(line => line && !/^#{1,6}\s/.test(line))) {
-    const count = remaining.get(line) || 0;
-    if (!count) throw new Error('report must preserve prior report content');
-    remaining.set(line, count - 1);
-  }
+  assertPriorContentKept(previousReport, escaped);
   return escaped;
 }
 

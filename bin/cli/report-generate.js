@@ -16,6 +16,8 @@ const {
   reportContract,
 } = require('./report-contract');
 const { buildReducePrompt, buildReportPrompt } = require('./report-prompt');
+const { reportBasis, uncoveredRaw } = require('./report-freshness');
+const { updateReport } = require('./report-update');
 const { completeReportReferences, validateReport } = require('./report-validation');
 const { readJson } = require('./util');
 
@@ -106,12 +108,49 @@ async function generateFactPipelineReport(cfg, date, raw, chunks, { language, re
   return validated;
 }
 
+// Evidence the stored report has not covered, written as tasks by the fact pipeline and spliced into the stored
+// report. Null when the report cannot be updated this way, so the caller regenerates the day instead.
+async function updateStoredReport(cfg, date, raw, previousReport, { language, references, runBackend, targetBytes, basis }) {
+  if (!basis || typeof basis !== 'object') return null;
+  const deltaRaw = uncoveredRaw(basis, raw);
+  const records = rawRecords(deltaRaw).filter(record => record.prompt || record.assistantResponse);
+  if (!records.length) return previousReport;
+  const contract = reportContract(language);
+  const { chunks } = await rawChunks(cfg, date, deltaRaw, targetBytes, runBackend);
+  const deltaReport = await generateFactReport({
+    date,
+    records,
+    chunks,
+    contract,
+    title: contract.title,
+    runPrompt: runBackend,
+    renderReference: referenceMarkdown,
+    log: stats => writeInternalLog(cfg, 'report_facts', { date, delta: true, ...stats }),
+    chunkCache: factChunkCache(cfg, date),
+    lightEffort: cfg.reportAuth === 'api' ? cfg.reportApiLightEffort : '',
+  });
+  const updated = await updateReport({ language, contract, priorReport: previousReport, deltaReport, runPrompt: runBackend });
+  if (!updated) return null;
+  const report = validateReport(completeReportReferences(updated.report, references, language), date, language, previousReport, references, { requireTaskFormat: true });
+  writeInternalLog(cfg, 'report_updated', { date, uncoveredEvents: records.length, ...updated.stats });
+  return report;
+}
+
 async function generateReport(cfg, date, raw, deps = {}) {
   const language = cfg.reportLanguage || 'ko';
   const previousReport = normalizePriorReport(deps.previousReport || '', rawReferences(raw));
   const references = rawReferences(raw);
   const targetBytes = deps.targetBytes ?? DEFAULT_TARGET_BYTES;
   const runBackend = reportBackend(cfg, deps);
+  if (cfg.reportPipeline === 'facts' && previousReport) {
+    const basis = deps.reportBasis !== undefined ? deps.reportBasis : (cfg.repoPath ? reportBasis(cfg, date) : null);
+    try {
+      const updated = await updateStoredReport(cfg, date, raw, previousReport, { language, references, runBackend, targetBytes, basis });
+      if (updated) return updated;
+    } catch (err) {
+      writeInternalLog(cfg, 'report_update_failed', { date, ...errorDetails(err) });
+    }
+  }
   const { segments, chunks } = await rawChunks(cfg, date, raw, targetBytes, runBackend);
   if (cfg.reportPipeline === 'facts' && !previousReport) {
     if (cfg.reportRevise) writeInternalLog(cfg, 'report_revise_ignored', { date, reason: 'facts pipeline does not use the revision pass' });

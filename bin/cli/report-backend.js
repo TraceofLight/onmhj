@@ -11,6 +11,9 @@ const {
 } = require('./config');
 const { redactSecrets } = require('./references');
 
+// A 4xx that names the structured-output field (HTTP status is part of requestApi's message).
+const REJECTED_FORMAT = /report API failed:.*(response_format|json_schema|structured|schema)/i;
+
 function reportRuntime(cfg) {
   if (cfg.reportAuth === 'api') {
     return {
@@ -190,7 +193,7 @@ async function callReportBackend(cfg, prompt, deps = {}, options = {}) {
     const apiKey = reportApiKey(cfg, env, deps.readFile);
     if (!apiKey) throw new Error(`report API key is missing: ${reportApiKeySources(cfg)}`);
     const callApi = deps.requestApi || requestApi;
-    const result = await callApi(
+    const send = responseFormat => callApi(
       cfg.reportApiBaseUrl.replace(/\/$/, '') + '/chat/completions',
       {
         method: 'POST',
@@ -201,10 +204,18 @@ async function callReportBackend(cfg, prompt, deps = {}, options = {}) {
         model: cfg.reportApiModel,
         stream: true,
         ...(cfg.reportApiEffort ? { reasoning_effort: cfg.reportApiEffort } : {}),
-        ...(options.responseFormat ? { response_format: options.responseFormat } : {}),
+        ...(responseFormat ? { response_format: responseFormat } : {}),
         messages: [{ role: 'user', content: prompt }],
       },
     );
+    let result;
+    try {
+      result = await send(options.responseFormat);
+    } catch (error) {
+      // A server without structured-output support rejects the field; the prompt and validation still hold the contract.
+      if (!options.responseFormat || !REJECTED_FORMAT.test(error && error.message)) throw error;
+      result = await send(undefined);
+    }
     return result && result.choices && result.choices[0] && result.choices[0].message
       ? result.choices[0].message.content
       : '';

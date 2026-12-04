@@ -23,7 +23,7 @@ function reportInstructions(date, language, previousReport, references) {
       `Write each selected reference as \`- {{ref:R1}}\` using its catalog ID, only under \`#### ${contract.references}\`. Code renders the original title and URL.`,
       'Do not create a global reference section or invent reference IDs.',
     ] : []),
-    ...(previousReport ? ['Preserve every non-heading line from the prior report verbatim; move those lines under the appropriate task without rewriting them.'] : []),
+    ...(previousReport ? ['Continue the prior report: keep its task titles and order, and do not merge or split tasks. Carry its non-heading lines over as written; add new evidence as lines in the related task section, or as new tasks after the last one. Change a prior line only when new evidence contradicts it, and keep every commit hash, issue number, version and link it contains. When a prior line records something unconfirmed, pending or left over that new evidence resolves, do not delete it: keep its original wording and append the resolved state, for example "Set up the deployment, but readiness remained blocked by DB credentials." becomes "Set up the deployment, but readiness remained blocked by DB credentials; the credentials were later applied and readiness recovered." Write new lines in the same style as the prior ones.'] : []),
     'Never write new URLs yourself, even when URLs occur in evidence; use catalog IDs instead. Only existing URL lines from a prior report may be preserved verbatim. If the catalog is empty, write no URLs or reference sections.',
     'Output only the Markdown body.',
   ] : [
@@ -42,7 +42,7 @@ function reportInstructions(date, language, previousReport, references) {
       `목록의 ID를 골라 \`#### ${contract.references}\` 아래에 \`- {{ref:R1}}\` 형식으로만 작성하라. 원본 제목과 URL은 코드가 삽입한다.`,
       '전역 참고 자료 섹션을 만들거나 참고 ID를 지어내지 마라.',
     ] : []),
-    ...(previousReport ? ['기존 report의 모든 비제목 줄을 고쳐 쓰지 말고 적절한 Task 아래로 옮겨 그대로 보존하라.'] : []),
+    ...(previousReport ? ['기존 report를 이어 써라. 기존 Task의 제목과 순서를 유지하고 Task를 합치거나 나누지 마라. 기존 비제목 줄은 그대로 옮기고, 새 근거는 관련 기존 Task의 해당 섹션에 줄을 추가하거나 마지막 Task 뒤에 새 Task로 추가하라. 새 근거와 모순되는 줄만 고치고, 기존 줄에 있는 커밋 해시·이슈 번호·버전·링크는 모두 남겨라. 미확인·대기·남은 일로 적힌 기존 줄이 새 근거로 해소됐으면 그 줄을 지우지 말고 원래 문장을 살린 채 "~했으나 (해소 후 상태)가 됨" 형태로 고쳐 써라. 예: "배포 기반을 구성했으나 DB 자격 증명 문제로 정상화는 남음." → "배포 기반을 구성했으나 DB 자격 증명 문제로 정상화가 남았으나, 이후 자격 증명을 적용해 정상화됨." 새 줄은 기존 줄과 같은 문체로 써라.'] : []),
     '근거에 URL이 있어도 새 URL을 직접 작성하지 말고 참고 ID만 사용하라. 기존 report의 URL 줄만 원문 그대로 보존할 수 있다. 목록이 비어 있으면 URL과 참고 자료 섹션을 작성하지 마라.',
     'Markdown 본문만 출력하라.',
   ];

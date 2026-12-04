@@ -93,7 +93,8 @@ Report repo:
 - `flush`/worker는 쓰기 전에 pull합니다. 직접 report repo를 수정하거나 custom backfill을 실행하면 동일한 pull을 수동으로 먼저 해야 합니다.
 - Canonical prompt와 최종 answer는 전체를 수집하며 reasoning과 tool argument는 저장하지 않습니다.
 - Reference는 최종 assistant 답변에 인용된 공개 URL만 수집하며 페이지 본문, 로컬 자료, browsing tool history는 저장하지 않습니다.
-- 전체 report pipeline은 생성과 검증이 모두 끝난 뒤에만 새 raw, report, confirmation을 씁니다. 기존 report를 재생성할 때는 모든 비제목 줄을 보존해야 하며, 검증에서 거부된 결과는 세 산출물을 모두 변경하지 않습니다.
+- 전체 report pipeline은 생성과 검증이 모두 끝난 뒤에만 새 raw, report, confirmation을 씁니다. 기존 report를 재생성할 때는 이전 본문 줄(요약 섹션, 제목, 빈 섹션 표시, 링크만 있는 줄 제외) 중 사라진 줄은 5% 이하, 사라지거나 고쳐 쓴 줄은 15% 이하(최소 1줄 허용)여야 하고, 이전 URL·커밋 해시·이슈 번호·버전은 하나도 잃으면 안 되며, 검증에서 거부된 결과는 세 산출물을 모두 변경하지 않습니다.
+- `reportPipeline`이 `facts`이면 오래된 report는 다시 쓰지 않고 갱신합니다. basis가 다루지 않은 이벤트만 facts pipeline으로 정리하고, 그 결과 작업마다 짧은 판단 프롬프트로 기존 작업 이어쓰기 또는 새 작업 추가를 정하며(같은 작업의 해소된 이전 줄은 고쳐 쓸 수 있음), 새 줄을 해당 섹션에 끼워 넣고 요약만 다시 씁니다. 갱신을 만들거나 검증하지 못하면 같은 변경 한도로 전체 재생성으로 돌아갑니다.
 - prompt/report input과 생성된 output, backend 오류 상세에는 token, password, bearer credential, private key, API key류 패턴에 대한 best-effort redaction을 적용합니다.
 - native agent report는 격리된 임시 디렉터리에서 non-interactive로 실행합니다. Codex는 user config와 rule을 무시하고 read-only sandbox에서 불필요한 tool을 비활성화합니다. Claude Code는 safe mode에서 customization, tool, browser integration, session persistence를 비활성화합니다. Evidence는 신뢰할 수 없는 데이터로 취급합니다.
 - 각 model 호출은 기본 15분까지 기다리며 설정으로 변경할 수 있습니다. 전체 report job에는 별도의 wall-clock 제한이 없습니다.
