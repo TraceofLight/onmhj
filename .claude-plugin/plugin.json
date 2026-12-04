@@ -1,6 +1,6 @@
 {
   "name": "onmhj",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "description": "Local AI-session capture with chunked raw-first reports and ordered retries.",
   "author": {
     "name": "onmhj maintainers"
